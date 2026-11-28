@@ -7,7 +7,6 @@ import HeartWrapper from '@/features/products/components/HeartWrapper'
 import Rating from '@/shared/ui/Rating'
 import type { IProductReviewsStatistics } from '@/features/reviews/public'
 import ProductImageGallery from '@/features/products/components/ProductImageGallery/ProductImageGallery'
-import { FREE_SHIPPING_THRESHOLD } from '@/shared/config/constants'
 
 function getProductSpecChips(product: IProduct): string[] {
   const dimensions =
@@ -32,7 +31,7 @@ const TRUST_BADGES = [
       </svg>
     ),
     label: 'Free shipping',
-    sub: `on orders over $${FREE_SHIPPING_THRESHOLD}`,
+    sub: 'Standard delivery',
   },
   {
     icon: (

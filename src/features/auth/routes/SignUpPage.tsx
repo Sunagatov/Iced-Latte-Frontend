@@ -28,7 +28,7 @@ export default function SignUpPage() {
               </p>
               <div className="mt-8 flex flex-col gap-2">
                 {[
-                  'Free shipping on first order',
+                  'Free standard shipping',
                   'Exclusive member deals',
                   'Community reviews',
                 ].map((item) => (

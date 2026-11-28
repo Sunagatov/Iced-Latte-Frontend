@@ -226,7 +226,7 @@ export type GetProductsParams = {
   /** Filter by seller names. */
   seller_names?: string[];
   /**
-   * Search keyword to filter products by name (case-insensitive).
+   * Search keyword to filter products by name or brand (case-insensitive).
    * @maxLength 200
    */
   keyword?: string;

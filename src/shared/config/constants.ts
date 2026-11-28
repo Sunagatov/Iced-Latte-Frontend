@@ -10,6 +10,3 @@ export const REVIEWS_PAGE_SIZE = 3
 // Debounce
 export const SEARCH_DEBOUNCE_MS = 300
 export const PRICE_FILTER_DEBOUNCE_MS = 800
-
-// Business rules
-export const FREE_SHIPPING_THRESHOLD = 200

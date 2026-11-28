@@ -11,11 +11,9 @@ jest.mock('usehooks-ts', () => ({
   ...jest.requireActual('usehooks-ts'),
   useMediaQuery: () => false,
 }))
-jest.mock('./ProductList', () => ({
+jest.mock('./ProductCard/ProductCard', () => ({
   __esModule: true,
-  default: ({ products }: { products: { id: string; name: string }[] }) => (
-    <ul>{products.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
-  ),
+  default: ({ product }: { product: { name: string } }) => <li>{product.name}</li>,
 }))
 
 const catalogPage = (page: number, name: string): IProductsList => ({
@@ -28,6 +26,26 @@ const catalogPage = (page: number, name: string): IProductsList => ({
 describe('catalog recovery', () => {
   beforeEach(() => {
     useProductFiltersStore.getState().resetFilters()
+  })
+
+  it('retries the first page of the current search without resetting the filters', async () => {
+    useProductFiltersStore.getState().setFilters({ searchQuery: 'espresso' })
+    jest.mocked(getAllProducts)
+      .mockRejectedValueOnce(new Error('Service unavailable'))
+      .mockResolvedValueOnce(catalogPage(0, 'Espresso result'))
+
+    render(
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <ProductCatalog brands={[]} sellers={[]} />
+      </SWRConfig>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Espresso result')).toBeVisible()
+    const attempts = jest.mocked(getAllProducts).mock.calls.slice(-2)
+
+    expect(attempts[0][0]).toContain('keyword=espresso')
+    expect(attempts[1][0]).toBe(attempts[0][0])
   })
 
   it('retries the failed page and keeps the loaded products visible', async () => {

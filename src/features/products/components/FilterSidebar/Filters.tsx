@@ -5,7 +5,7 @@ import {
   useProductFiltersStore,
 } from '@/features/products/store'
 import FilterCheckboxGroup from '@/features/products/components/FilterSidebar/FilterCheckboxGroup'
-import PriceFilter from '@/features/products/components/FilterSidebar/PriceFilter'
+import PriceFilter, { type PriceFilterState } from '@/features/products/components/FilterSidebar/PriceFilter'
 import ProductRatingFilter, {
   StarsType,
 } from '@/features/products/components/ProductRatingFilter'
@@ -13,8 +13,9 @@ import ProductRatingFilter, {
 interface IFilters {
   brands: string[]
   sellers: string[]
+  priceFilter: PriceFilterState
 }
-export default function Filters({ sellers, brands }: Readonly<IFilters>) {
+export default function Filters({ sellers, brands, priceFilter }: Readonly<IFilters>) {
   const {
     selectedBrandOptions,
     selectedSellerOptions,
@@ -77,7 +78,7 @@ export default function Filters({ sellers, brands }: Readonly<IFilters>) {
         </div>
       )}
       <div>
-        <PriceFilter />
+        <PriceFilter {...priceFilter} />
       </div>
       <div>
         <ProductRatingFilter

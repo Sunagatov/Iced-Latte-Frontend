@@ -1,11 +1,8 @@
-import { twMerge } from 'tailwind-merge'
-import React, { ReactNode, useEffect, useRef } from 'react'
-import { useOnClickOutside } from 'usehooks-ts'
-import CircleCloseButton from '@/features/products/components/FilterSidebar/CircleCloseButton'
+import { type ReactNode, useEffect, useRef } from 'react'
+import CircleCloseButton from './CircleCloseButton'
 
 interface IMobileFilterSidebar {
-  id?: string
-  className?: string
+  id: string
   children: ReactNode
   onClose: () => void
 }
@@ -13,52 +10,52 @@ interface IMobileFilterSidebar {
 export default function MobileFilterSidebar({
   id,
   onClose,
-  className,
   children,
 }: Readonly<IMobileFilterSidebar>) {
-  const sidebarRef = useRef<HTMLElement>(null)
-
-  useOnClickOutside(sidebarRef as React.RefObject<HTMLElement>, onClose)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
+    const dialog = dialogRef.current
+
+    if (!dialog) return
+
+    const previousOverflow = document.body.style.overflowY
+
+    dialog.showModal()
     document.body.style.overflowY = 'hidden'
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-
     return () => {
-      document.body.style.overflowY = ''
-      document.removeEventListener('keydown', onKeyDown)
+      dialog.close()
+      document.body.style.overflowY = previousOverflow
     }
-  }, [onClose])
+  }, [])
+
+  const dismiss = () => {
+    dialogRef.current?.close()
+    onClose()
+  }
 
   return (
-    <>
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 z-10 bg-black/40"
-        onClick={onClose}
-      />
-      <aside
-        id={id}
-        ref={sidebarRef}
-        role="dialog"
-        aria-label="Filters"
-        aria-modal="true"
-        className={twMerge(
-          'bg-primary shadow-primary fixed top-20 left-0 z-20 h-full w-[266px] flex-col overflow-y-auto p-4 max-[500px]:w-full',
-          className,
-        )}
-      >
+    <dialog
+      id={id}
+      ref={dialogRef}
+      aria-label="Filters"
+      className="bg-primary shadow-primary fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[266px] max-w-full overflow-y-auto overscroll-contain p-0 backdrop:bg-black/40 max-[500px]:w-full"
+      onCancel={(event) => {
+        event.preventDefault()
+        dismiss()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss()
+      }}
+    >
+      <div className="min-h-full p-4">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-4XL text-primary font-medium">Filters</h2>
-          <CircleCloseButton id="close-sidebar" onClick={onClose} />
+          <CircleCloseButton id="close-sidebar" onClick={dismiss} />
         </div>
         {children}
-      </aside>
-    </>
+      </div>
+    </dialog>
   )
 }

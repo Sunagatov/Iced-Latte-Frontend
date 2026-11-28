@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AxiosError } from 'axios'
 import useSWRInfinite from 'swr/infinite'
 import { twMerge } from 'tailwind-merge'
@@ -8,6 +8,7 @@ import { useMediaQuery } from 'usehooks-ts'
 import { CATALOG_PAGE_SIZE_WIDE, CATALOG_PAGE_SIZE_DEFAULT } from '@/shared/config/constants'
 import FilterSidebar from '@/features/products/components/FilterSidebar/FilterSidebar'
 import Filters from '@/features/products/components/FilterSidebar/Filters'
+import { usePriceFilter } from '@/features/products/components/FilterSidebar/usePriceFilter'
 import MobileFilterSidebar from '@/features/products/components/FilterSidebar/MobileFilterSidebar'
 import { getAllProducts } from '@/features/products/api'
 import {
@@ -49,11 +50,15 @@ export default function ProductCatalog({
   const setFilters = useProductFiltersStore((state) => state.setFilters)
   const resetFilters = useProductFiltersStore((state) => state.resetFilters)
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
+  const priceFilter = usePriceFilter()
+  const isDesktop = useMediaQuery('(min-width: 1100px)', { initializeWithValue: false })
+  const isMobileDrawerVisible = isMobileFilterOpen && !isDesktop
+  const closeMobileFilter = useCallback(() => setIsMobileFilterOpen(false), [])
   const previousProductSize = useRef<number | null>(null)
   const isWideScreen = useMediaQuery('(min-width: 1440px)')
   const productSize = isWideScreen ? CATALOG_PAGE_SIZE_WIDE : CATALOG_PAGE_SIZE_DEFAULT
 
-  const { data, error, isLoading, isValidating, size, setSize } = useSWRInfinite<
+  const { data, error, isLoading, isValidating, mutate, size, setSize } = useSWRInfinite<
     IProductsList,
     AxiosError
   >(
@@ -114,6 +119,10 @@ export default function ProductCatalog({
     }
   }, [productSize, setSize])
 
+  useEffect(() => {
+    if (isDesktop) closeMobileFilter()
+  }, [isDesktop, closeMobileFilter])
+
   const hasPriceFilter = fromPriceFilter !== '' || toPriceFilter !== ''
   const priceChipLabel =
     fromPriceFilter && toPriceFilter
@@ -146,7 +155,7 @@ export default function ProductCatalog({
       >
         <div className="sticky top-[56px] z-20 mb-6 w-full bg-[#F8F7F4] pt-3 pb-3 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
           <CatalogToolbar
-            isMobileFilterOpen={isMobileFilterOpen}
+            isMobileFilterOpen={isMobileDrawerVisible}
             onSelectSortOption={(selectedOption) =>
               setFilters({ selectedSortOption: selectedOption })
             }
@@ -172,24 +181,26 @@ export default function ProductCatalog({
         </div>
 
         <div className="flex w-full justify-center gap-x-8">
-          <FilterSidebar className="sticky top-[120px] hidden max-h-[calc(100vh-140px)] self-start overflow-y-auto min-[1100px]:block">
-            <Filters brands={brands} sellers={sellers} />
-          </FilterSidebar>
-          {isMobileFilterOpen && (
-            <MobileFilterSidebar
-              id="mobile-filter-sidebar"
-              onClose={() => setIsMobileFilterOpen(false)}
-              className="overflow-y-auto min-[1100px]:hidden"
-            >
-              <Filters brands={brands} sellers={sellers} />
+          {!isMobileDrawerVisible && (
+            <FilterSidebar className="sticky top-[120px] hidden max-h-[calc(100vh-140px)] self-start overflow-y-auto min-[1100px]:block">
+              <Filters brands={brands} sellers={sellers} priceFilter={priceFilter} />
+            </FilterSidebar>
+          )}
+          {isMobileDrawerVisible && (
+            <MobileFilterSidebar id="mobile-filter-sidebar" onClose={closeMobileFilter}>
+              <Filters brands={brands} sellers={sellers} priceFilter={priceFilter} />
             </MobileFilterSidebar>
           )}
           <ProductList
             products={products}
             error={error}
             isLoading={isLoading}
+            isRetrying={isValidating}
             searchQuery={searchQuery}
             onResetFilters={resetFilters}
+            onRetry={() => {
+              void mutate().catch(() => {})
+            }}
             onSuggestionClick={(query) => setFilters({ searchQuery: query })}
             onPriceSuggestionClick={() => {
               resetFilters()

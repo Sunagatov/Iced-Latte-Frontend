@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { useAuthStore, type AuthStore } from '@/features/auth/public'
 import { ROUTES } from '@/shared/config/routes'
-import { FREE_SHIPPING_THRESHOLD } from '@/shared/config/constants'
 import { type CartSliceStore, useCartStore } from '@/features/cart/public'
 import { hostedCheckoutEnabled } from '@/features/payment/public'
 import type { ICartItem as CartItem } from '@/features/cart/cartTypes'
@@ -44,9 +43,6 @@ export default function CartFull() {
     isLoggedIn
 
   const router = useRouter()
-
-  const shippingProgress = Math.min(totalPrice / FREE_SHIPPING_THRESHOLD, 1)
-  const amountToFreeShipping = Math.max(FREE_SHIPPING_THRESHOLD - totalPrice, 0)
 
   const handleCheckout = (): void => {
     if (isLoggedIn) {
@@ -106,27 +102,11 @@ export default function CartFull() {
             </div>
 
             <div className="px-5 pb-5">
-              {/* Free shipping progress */}
-              <div className="mb-4 rounded-xl bg-[#F0F7F4] px-3.5 py-3">
-                {amountToFreeShipping > 0 ? (
-                  <p className="mb-2 text-xs text-black/50">
-                    <span className="text-brand font-semibold">
-                      ${amountToFreeShipping.toFixed(2)}
-                    </span>{' '}
-                    away from free shipping
-                  </p>
-                ) : (
-                  <p className="text-brand mb-2 text-xs font-semibold">
-                    You qualify for free shipping!
-                  </p>
-                )}
-                <div className="h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
-                  <div
-                    className="bg-brand-solid h-full rounded-full transition-all duration-500"
-                    style={{ width: `${shippingProgress * 100}%` }}
-                  />
-                </div>
-              </div>
+              {hostedCheckoutEnabled && (
+                <p className="text-secondary mb-4 text-sm">
+                  Free standard shipping. Express shipping is available at checkout.
+                </p>
+              )}
 
               {/* Line items */}
               <div className="mb-4 flex flex-col gap-2">

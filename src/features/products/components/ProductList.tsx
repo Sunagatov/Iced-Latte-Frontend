@@ -12,8 +12,10 @@ interface IProductListProps {
   products: IProduct[]
   error: Error | undefined
   isLoading: boolean
+  isRetrying?: boolean
   searchQuery?: string
   onResetFilters?: () => void
+  onRetry?: () => void
   onSuggestionClick?: (query: string) => void
   onPriceSuggestionClick?: () => void
 }
@@ -22,8 +24,10 @@ export default function ProductList({
   products,
   error,
   isLoading,
+  isRetrying = false,
   searchQuery,
   onResetFilters,
+  onRetry,
   onSuggestionClick,
   onPriceSuggestionClick,
 }: Readonly<IProductListProps>) {
@@ -37,7 +41,17 @@ export default function ProductList({
         <h3 className="text-primary text-2xl font-semibold">
           Something went wrong
         </h3>
-        <p className="text-secondary">Please try refreshing the page.</p>
+        <p className="text-secondary">We couldn’t load these products.</p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={isRetrying}
+            className="bg-brand-solid hover:bg-brand-solid-hover rounded-full px-6 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {isRetrying ? 'Retrying…' : 'Retry'}
+          </button>
+        )}
       </div>
     )
   }
