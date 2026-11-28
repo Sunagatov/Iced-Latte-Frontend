@@ -88,17 +88,14 @@ async function handleProxy(
     const refreshToken = request.cookies.get(COOKIE_NAMES.refresh)?.value
 
     if (refreshToken && !isTokenExpired(refreshToken)) {
-      const refreshedTokens = await rotateRefreshToken(refreshToken)
+      const refresh = await rotateRefreshToken(refreshToken)
+      const response =
+        'tokens' in refresh ? Response.json(refresh.tokens) : refresh.failure.clone()
 
-      if (refreshedTokens) {
-        return createProxyResponse(
-          new Response(JSON.stringify(refreshedTokens), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-          safePath,
-          null,
-        )
+      try {
+        return await createProxyResponse(response, safePath, null, requestOrigin)
+      } catch {
+        return createCorsResponse({ error: 'API unavailable' }, 503, requestOrigin)
       }
     }
   }
@@ -162,24 +159,24 @@ async function handleProxy(
   )
 
   try {
-    const response = await fetchWithTimeout(apiUrl, { method, headers, body })
+    return await fetchWithTimeout(apiUrl, { method, headers, body }, async (response) => {
+      const proxyResponse = await createProxyResponse(
+        response,
+        safePath,
+        refreshedTokens,
+        requestOrigin,
+      )
 
-    const proxyResponse = await createProxyResponse(
-      response,
-      safePath,
-      refreshedTokens,
-      requestOrigin,
-    )
+      if (safePath === 'auth/oauth/token')
+        proxyResponse.cookies.set(OAUTH_VERIFIER_COOKIE, '', {
+          path: '/api/proxy/auth/oauth/token',
+          maxAge: 0,
+        })
+      if (safePath === 'auth/password/change' && response.ok)
+        proxyResponse.cookies.set(RECOVERY_COOKIE, '', { path: '/', maxAge: 0 })
 
-    if (safePath === 'auth/oauth/token')
-      proxyResponse.cookies.set(OAUTH_VERIFIER_COOKIE, '', {
-        path: '/api/proxy/auth/oauth/token',
-        maxAge: 0,
-      })
-    if (safePath === 'auth/password/change' && response.ok)
-      proxyResponse.cookies.set(RECOVERY_COOKIE, '', { path: '/', maxAge: 0 })
-
-    return proxyResponse
+      return proxyResponse
+    })
   } catch {
     return createCorsResponse({ error: 'API unavailable' }, 503, requestOrigin)
   }

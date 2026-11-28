@@ -29,7 +29,12 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   const setFilters = useProductFiltersStore((state) => state.setFilters)
   const [inputValue, setInputValue] = useState(searchQuery)
   const [debouncedInput] = useDebounceValue(inputValue, SEARCH_DEBOUNCE_MS)
-  const [suggestions, setSuggestions] = useState<IProduct[]>([])
+  const [suggestionResult, setSuggestionResult] = useState<{
+    query: string
+    products: IProduct[]
+  }>({ query: '', products: [] })
+  const suggestions =
+    suggestionResult.query === inputValue.trim() ? suggestionResult.products : []
   const [recent, setRecent] = useState<string[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
@@ -38,8 +43,10 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    if (!debouncedInput.trim()) {
-      setSuggestions([])
+    const query = debouncedInput.trim()
+
+    if (!query) {
+      setSuggestionResult({ query, products: [] })
 
       return
     }
@@ -47,16 +54,19 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
     let cancelled = false
 
     void getAllProducts(
-      buildAutocompleteProductsPath(debouncedInput, AUTOCOMPLETE_SIZE),
+      buildAutocompleteProductsPath(query, AUTOCOMPLETE_SIZE),
     )
       .then((data: IProductsList): void => {
         if (!cancelled) {
-          setSuggestions(Array.isArray(data.products) ? data.products : [])
+          setSuggestionResult({
+            query,
+            products: Array.isArray(data.products) ? data.products : [],
+          })
         }
       })
       .catch((): void => {
         if (!cancelled) {
-          setSuggestions([])
+          setSuggestionResult({ query, products: [] })
         }
       })
 
@@ -185,7 +195,7 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   const handleClear = (): void => {
     setInputValue('')
     setFilters({ searchQuery: '' })
-    setSuggestions([])
+    setSuggestionResult({ query: '', products: [] })
     setIsOpen(false)
     inputRef.current?.focus()
   }

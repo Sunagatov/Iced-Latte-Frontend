@@ -140,58 +140,52 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     headers,
   )
 
-  let avatarLinkResponse: Response
+  let avatarLink: { status: number; ok: boolean; body: string }
 
   try {
-    avatarLinkResponse = await fetchWithTimeout(`${apiBaseUrl}/users/avatar`, {
-      method: 'GET',
-      headers,
-    })
+    avatarLink = await fetchWithTimeout(
+      `${apiBaseUrl}/users/avatar`,
+      { method: 'GET', headers },
+      async (response) => ({
+        status: response.status,
+        ok: response.ok,
+        body: response.ok ? await response.text() : '',
+      }),
+    )
   } catch {
     return emptyResponse(503)
   }
 
-  if (!avatarLinkResponse.ok) {
-    return emptyResponse(avatarLinkResponse.status)
+  if (!avatarLink.ok) {
+    return emptyResponse(avatarLink.status)
   }
 
-  const avatarUrl = parseAvatarUrl(await avatarLinkResponse.text())
+  const avatarUrl = parseAvatarUrl(avatarLink.body)
 
   if (!avatarUrl) {
     return emptyResponse(502)
   }
 
-  let storageResponse: Response
-
   try {
-    storageResponse = await fetchWithTimeout(avatarUrl.toString(), {
-      method: 'GET',
+    return await fetchWithTimeout(avatarUrl.toString(), { method: 'GET' }, async (storageResponse) => {
+      if (!storageResponse.ok) {
+        return emptyResponse(502)
+      }
+
+      const imageBytes = new Uint8Array(await storageResponse.arrayBuffer())
+      const contentType = resolveAvatarContentType(storageResponse, imageBytes)
+
+      if (!contentType) {
+        return emptyResponse(502)
+      }
+
+      const response = imageResponse(toArrayBuffer(imageBytes), 200, contentType)
+
+      setRefreshedAuthCookies(response, refreshedTokens)
+
+      return response
     })
   } catch {
     return emptyResponse(502)
   }
-
-  if (!storageResponse.ok) {
-    return emptyResponse(502)
-  }
-
-  let imageBytes: Uint8Array
-
-  try {
-    imageBytes = new Uint8Array(await storageResponse.arrayBuffer())
-  } catch {
-    return emptyResponse(502)
-  }
-
-  const contentType = resolveAvatarContentType(storageResponse, imageBytes)
-
-  if (!contentType) {
-    return emptyResponse(502)
-  }
-
-  const response = imageResponse(toArrayBuffer(imageBytes), 200, contentType)
-
-  setRefreshedAuthCookies(response, refreshedTokens)
-
-  return response
 }

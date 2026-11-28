@@ -49,12 +49,11 @@ export default function ProductCatalog({
   const setFilters = useProductFiltersStore((state) => state.setFilters)
   const resetFilters = useProductFiltersStore((state) => state.resetFilters)
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
-  const [loadMoreError, setLoadMoreError] = useState(false)
   const previousProductSize = useRef<number | null>(null)
   const isWideScreen = useMediaQuery('(min-width: 1440px)')
   const productSize = isWideScreen ? CATALOG_PAGE_SIZE_WIDE : CATALOG_PAGE_SIZE_DEFAULT
 
-  const { data, error, isLoading, size, setSize } = useSWRInfinite<
+  const { data, error, isLoading, isValidating, size, setSize } = useSWRInfinite<
     IProductsList,
     AxiosError
   >(
@@ -81,7 +80,7 @@ export default function ProductCatalog({
       onErrorRetry: (retryError, _key, _config, revalidate, { retryCount }) => {
         const status = retryError?.response?.status
 
-        if (status && status >= 400 && status !== 429) return
+        if (status && status >= 400 && status < 500 && status !== 429) return
         if (retryCount >= 3) return
 
         const retryAfter = retryError?.response?.headers?.['retry-after']
@@ -96,10 +95,11 @@ export default function ProductCatalog({
 
   const totalPages = data?.[0]?.totalPages ?? 0
   const products = flattenProductPages(data)
-  const hasNextPage = size < totalPages
-  const isFetchingNextPage = Boolean(
-    size > 0 && data && typeof data[size - 1] === 'undefined',
-  )
+  const loadedPages = data?.length ?? 0
+  const hasNextPage = loadedPages < totalPages
+  const isWaitingForNextPage = loadedPages > 0 && size > loadedPages
+  const isFetchingNextPage = isWaitingForNextPage && isValidating
+  const loadMoreError = isWaitingForNextPage && !isValidating && Boolean(error)
 
   useEffect(() => {
     if (previousProductSize.current === null) {
@@ -110,7 +110,6 @@ export default function ProductCatalog({
 
     if (previousProductSize.current !== productSize) {
       previousProductSize.current = productSize
-      setLoadMoreError(false)
       void setSize(1)
     }
   }, [productSize, setSize])
@@ -130,11 +129,7 @@ export default function ProductCatalog({
     Boolean(ratingFilter)
 
   const handleLoadMore = (): void => {
-    setLoadMoreError(false)
-    void setSize((currentSize) => currentSize + 1).then(
-      undefined,
-      () => setLoadMoreError(true),
-    )
+    void setSize(loadedPages + 1)
   }
 
   return (

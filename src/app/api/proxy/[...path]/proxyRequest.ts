@@ -35,16 +35,21 @@ export function sanitizeQueryString(params: URLSearchParams): string {
   return qs ? `?${qs}` : ''
 }
 
-export function fetchWithTimeout(
+export async function fetchWithTimeout<T>(
   url: string,
   options: RequestInit,
-): Promise<Response> {
+  consume: (response: Response) => Promise<T>,
+): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
 
-  return fetch(url, { ...options, signal: controller.signal }).finally(() =>
-    clearTimeout(timer),
-  )
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal })
+
+    return await consume(response)
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export function forwardHeaders(

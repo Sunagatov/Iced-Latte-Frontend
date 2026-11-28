@@ -14,12 +14,15 @@ export type TokenPair = {
   refreshToken: string
 }
 
-const inFlightRefreshes = new Map<string, Promise<TokenPair | null>>()
+type RefreshResult = { tokens: TokenPair } | { failure: Response }
+
+const inFlightRefreshes = new Map<string, Promise<RefreshResult>>()
 const recentRefreshes = new Map<
   string,
-  { expiresAt: number; tokens: TokenPair }
+  { expiresAt: number; tokens: TokenPair; eviction: ReturnType<typeof setTimeout> }
 >()
 const RECENT_REFRESH_TTL_MS = 5000
+const MAX_RECENT_REFRESHES = 512
 
 function isTokenPair(data: unknown): data is TokenPair {
   if (typeof data !== 'object' || data === null) return false
@@ -71,43 +74,86 @@ export function responseBodyForClient(data: unknown, path: string): unknown {
   return data
 }
 
-async function refreshTokens(
-  refreshToken: string,
-): Promise<TokenPair | null> {
+function unavailableRefresh(): RefreshResult {
+  return { failure: Response.json({ error: 'API unavailable' }, { status: 503 }) }
+}
+
+async function refreshTokens(refreshToken: string): Promise<RefreshResult> {
   const apiBaseUrl = getApiBaseUrl()
 
-  if (!apiBaseUrl) return null
+  if (!apiBaseUrl) return unavailableRefresh()
 
   try {
-    const response = await fetchWithTimeout(`${apiBaseUrl}/auth/refresh`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${refreshToken}`,
-        'Content-Type': 'application/json',
+    return await fetchWithTimeout(
+      `${apiBaseUrl}/auth/refresh`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${refreshToken}`,
+          'Content-Type': 'application/json',
+        },
       },
-    })
+      async (response) => {
+        if (response.ok) {
+          const data: unknown = await response.json()
 
-    if (!response.ok) return null
+          return isTokenPair(data) ? { tokens: data } : unavailableRefresh()
+        }
 
-    const data: unknown = await response.json()
+        const headers = new Headers()
 
-    return isTokenPair(data) ? data : null
+        for (const name of ['Content-Type', 'Retry-After']) {
+          const value = response.headers.get(name)
+
+          if (value) headers.set(name, value)
+        }
+
+        return {
+          failure: new Response((await response.text()) || null, {
+            status: response.status,
+            headers,
+          }),
+        }
+      },
+    )
   } catch {
-    return null
+    return unavailableRefresh()
   }
 }
 
-export function rotateRefreshToken(
-  refreshToken: string,
-): Promise<TokenPair | null> {
+function forgetRefresh(refreshToken: string): void {
+  const entry = recentRefreshes.get(refreshToken)
+
+  if (entry) clearTimeout(entry.eviction)
+  recentRefreshes.delete(refreshToken)
+}
+
+function rememberRefresh(refreshToken: string, tokens: TokenPair): void {
+  if (recentRefreshes.size >= MAX_RECENT_REFRESHES) {
+    const oldest = recentRefreshes.keys().next().value
+
+    if (oldest !== undefined) forgetRefresh(oldest)
+  }
+
+  const eviction = setTimeout(() => recentRefreshes.delete(refreshToken), RECENT_REFRESH_TTL_MS)
+
+  eviction.unref?.()
+  recentRefreshes.set(refreshToken, {
+    expiresAt: Date.now() + RECENT_REFRESH_TTL_MS,
+    tokens,
+    eviction,
+  })
+}
+
+export function rotateRefreshToken(refreshToken: string): Promise<RefreshResult> {
   const recentRefresh = recentRefreshes.get(refreshToken)
 
   if (recentRefresh) {
     if (recentRefresh.expiresAt > Date.now()) {
-      return Promise.resolve(recentRefresh.tokens)
+      return Promise.resolve({ tokens: recentRefresh.tokens })
     }
 
-    recentRefreshes.delete(refreshToken)
+    forgetRefresh(refreshToken)
   }
 
   const existingRefresh = inFlightRefreshes.get(refreshToken)
@@ -117,15 +163,10 @@ export function rotateRefreshToken(
   }
 
   const refreshPromise = refreshTokens(refreshToken)
-    .then((tokens) => {
-      if (tokens) {
-        recentRefreshes.set(refreshToken, {
-          expiresAt: Date.now() + RECENT_REFRESH_TTL_MS,
-          tokens,
-        })
-      }
+    .then((result) => {
+      if ('tokens' in result) rememberRefresh(refreshToken, result.tokens)
 
-      return tokens
+      return result
     })
     .finally(() => {
       inFlightRefreshes.delete(refreshToken)
@@ -151,13 +192,13 @@ export async function refreshAuthHeaderIfNeeded(
     return null
   }
 
-  const refreshedTokens = await rotateRefreshToken(refreshToken)
+  const result = await rotateRefreshToken(refreshToken)
 
-  if (refreshedTokens) {
-    headers['Authorization'] = `Bearer ${refreshedTokens.token}`
-  }
+  if ('failure' in result) return null
 
-  return refreshedTokens
+  headers['Authorization'] = `Bearer ${result.tokens.token}`
+
+  return result.tokens
 }
 
 export function setRefreshedAuthCookies(

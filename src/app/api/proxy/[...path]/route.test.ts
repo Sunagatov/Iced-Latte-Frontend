@@ -13,6 +13,9 @@ import {
   OPTIONS,
 } from '@/app/api/proxy/[...path]/route'
 import { NextRequest } from 'next/server'
+import { COOKIE_NAMES } from '@/shared/auth/cookieNames'
+import { FETCH_TIMEOUT_MS } from '@/app/api/proxy/[...path]/proxyConstants'
+import { rotateRefreshToken } from '@/app/api/proxy/[...path]/proxyAuth'
 
 function makeJwt(
   expOffsetSeconds = 3600,
@@ -94,6 +97,82 @@ describe('proxy route', () => {
     )
 
     expect(res.status).toBe(200)
+  })
+
+  it('keeps the timeout active while the upstream response body is pending', async () => {
+    jest.useFakeTimers()
+
+    try {
+      global.fetch = jest.fn(async (_url, options) => {
+        const signal = options?.signal
+
+        if (!signal) throw new Error('Expected an upstream timeout signal')
+        const body = new ReadableStream({
+          start(controller) {
+            signal.addEventListener('abort', () => {
+              controller.error(signal.reason)
+            })
+          },
+        })
+
+        return new Response(body, { headers: { 'Content-Type': 'application/json' } })
+      })
+
+      const result = GET(makeRequest('GET', 'products'), {
+        params: Promise.resolve({ path: ['products'] }),
+      })
+
+      await jest.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS)
+      expect((await result).status).toBe(503)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('shares one rejected refresh and preserves the upstream status and retry hint', async () => {
+    const refreshToken = makeJwt(3600, { sub: 'rejected-refresh-fixture' })
+
+    mockFetch(429, { error: 'Try again later' }, 'application/json', {
+      'retry-after': '30',
+    })
+
+    const context = { params: Promise.resolve({ path: ['auth', 'refresh'] }) }
+    const request = () =>
+      makeRequest('POST', 'auth/refresh', undefined, {
+        cookie: `${COOKIE_NAMES.refresh}=${refreshToken}`,
+      })
+    const responses = await Promise.all([
+      POST(request(), context),
+      POST(request(), context),
+    ])
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    for (const response of responses) {
+      expect(response.status).toBe(429)
+      expect(response.headers.get('Retry-After')).toBe('30')
+      expect(await response.json()).toEqual({ error: 'Try again later' })
+    }
+  })
+
+  it('evicts successful refreshes after five seconds without a repeated request', async () => {
+    jest.useFakeTimers()
+
+    try {
+      global.fetch = jest.fn(async () => Response.json({
+        token: 'fixture-access',
+        refreshToken: 'fixture-refresh',
+      }))
+
+      await rotateRefreshToken('expiry-fixture-one')
+      await rotateRefreshToken('expiry-fixture-two')
+      expect(jest.getTimerCount()).toBe(2)
+      await jest.advanceTimersByTimeAsync(5000)
+      expect(jest.getTimerCount()).toBe(0)
+      await rotateRefreshToken('expiry-fixture-one')
+      expect(global.fetch).toHaveBeenCalledTimes(3)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('GET proxies request and returns data', async () => {
