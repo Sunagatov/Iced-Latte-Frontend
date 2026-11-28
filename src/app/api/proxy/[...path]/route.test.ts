@@ -190,7 +190,7 @@ describe('proxy route', () => {
     'preserves the decoded search keyword %s without changing other parameters',
     async (keyword) => {
       mockFetch(200, { products: [] })
-      const query = new URLSearchParams({ keyword, size: '6' })
+      const query = new URLSearchParams({ keyword, size: '6', _catalog_search: '2' })
       const response = await GET(makeRequest('GET', `products?${query}`), {
         params: Promise.resolve({ path: ['products'] }),
       })
@@ -201,6 +201,7 @@ describe('proxy route', () => {
       expect(response.status).toBe(200)
       expect(upstream.searchParams.get('keyword')).toBe(keyword)
       expect(upstream.searchParams.getAll('size')).toEqual(['6'])
+      expect(upstream.searchParams.has('_catalog_search')).toBe(false)
       expect(upstream.hash).toBe('')
     },
   )

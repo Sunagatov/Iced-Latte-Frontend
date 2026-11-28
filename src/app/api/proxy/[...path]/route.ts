@@ -9,6 +9,7 @@ import { isTokenExpired } from '@/shared/auth/token'
 import { NextResponse } from 'next/server'
 import { createCorsResponse, handleOptions } from '@/shared/utils/corsUtils'
 import { getAllowedFrontendOrigins } from '@/shared/config/frontendOrigins'
+import { CATALOG_SEARCH_CACHE_PARAMETER } from '@/shared/config/constants'
 import { getApiBaseUrl, type ProxyMethod } from './proxyConstants'
 import {
   fetchWithTimeout,
@@ -101,6 +102,10 @@ async function handleProxy(
   }
 
   const url = new URL(request.url)
+
+  if (method === 'GET' && safePath === 'products') {
+    url.searchParams.delete(CATALOG_SEARCH_CACHE_PARAMETER)
+  }
   const apiUrl = `${apiBaseUrl}/${safePath}${sanitizeQueryString(url.searchParams)}`
   let body = await readProxyBody(request, method, requestOrigin)
 
