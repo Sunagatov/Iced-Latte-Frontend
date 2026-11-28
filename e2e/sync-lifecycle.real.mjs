@@ -14,6 +14,67 @@ const input = () =>
     process.stdin.on('end', () => resolve(JSON.parse(data)))
   })
 
+async function checkGuestCatalog(browser, baseURL) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  const errors = []
+  let attempts = 0
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (error) => errors.push(error.message))
+
+  try {
+    await context.route('**/*', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.hostname !== '127.0.0.1') return route.abort()
+      if (url.pathname === '/api/proxy/products'
+        && url.searchParams.get('keyword') === 'Nitro'
+        && url.searchParams.get('page') === '0'
+        && url.searchParams.get('sort_attribute') === 'averageRating'
+        && ++attempts === 1) {
+        return route.fulfill({ status: 503, json: { message: 'Temporary catalog failure' } })
+      }
+
+      return route.continue()
+    })
+
+    await page.goto(baseURL, { waitUntil: 'domcontentloaded' })
+    const cards = page.getByTestId('product-card')
+    await expect(cards.first()).toBeVisible()
+    const filter = page.getByRole('button', { name: 'Filter', exact: true })
+    const drawer = page.getByRole('dialog', { name: 'Filters' })
+    const close = drawer.getByRole('button', { name: 'Close filters' })
+    const maxPrice = drawer.getByRole('textbox', { name: 'Maximum price' })
+    const priceChip = page.getByRole('button', { name: 'Remove price filter' })
+
+    await filter.click()
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(drawer.getByRole('textbox', { name: 'Minimum price' })).toBeFocused()
+    await maxPrice.fill('15')
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(filter).toBeFocused()
+    await expect(priceChip).toBeVisible()
+    await filter.click()
+    await expect(maxPrice).toHaveValue('15')
+    await page.setViewportSize({ width: 1200, height: 844 })
+    await expect(drawer).toBeHidden()
+    await expect.poll(() => page.evaluate(() => document.body.style.overflowY)).not.toBe('hidden')
+    await expect(page.getByRole('textbox', { name: 'Maximum price' })).toHaveValue('15')
+    await priceChip.click()
+
+    const search = page.getByRole('textbox', { name: 'Search products' }).first()
+    await search.fill('Nitro')
+    await search.press('Enter')
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(cards.first()).toContainText('Nitro')
+    expect(attempts).toBe(2)
+    expect(errors).toEqual([])
+  } finally {
+    await context.close()
+  }
+}
+
 async function main() {
   const config = await input()
   const url = new URL(config.url)
@@ -438,6 +499,8 @@ async function main() {
         }
         await context.close()
       }
+    await checkGuestCatalog(browser, config.url)
+    results.push({ scenario: 'guest-catalog-recovery', width: 390, passed: true })
   } finally {
     await browser.close()
     fs.writeFileSync(
