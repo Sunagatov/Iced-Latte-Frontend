@@ -95,7 +95,7 @@ Iced Latte is split into three focused repositories so contributors can work on 
 
 **✅ You need these installed first:**
 
-- Node.js 22.18+
+- Node.js 22.23.3+
 - Docker Desktop
 
 **⚡ Already comfortable with the terminal? Use the short path:**
@@ -105,6 +105,7 @@ git clone https://github.com/Sunagatov/Iced-Latte-Frontend.git
 cd Iced-Latte-Frontend
 
 cp .env.example .env.local
+npm install --global npm@11.19.1
 npm ci
 npm run dev
 ```
@@ -134,7 +135,7 @@ npm run test:e2e
 
 | Category | Technologies |
 |---|---|
-| 💻 **Core frontend** | Next.js 16, React 19, TypeScript 5, Node.js 22.18+ |
+| 💻 **Core frontend** | Next.js 16, React 19, TypeScript 5, Node.js 22.23.3+ |
 | 🎨 **Styling & UI** | TailwindCSS 4, React Icons, responsive layouts |
 | 🧭 **Routing & app shell** | Next App Router, route handlers, layouts, providers |
 | 📡 **API integration** | Axios, Axios Cache Interceptor, SWR |

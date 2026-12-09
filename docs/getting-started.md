@@ -126,6 +126,7 @@ You should see the backend and infrastructure containers with status `Up`.
 ```bash
 cd ../Iced-Latte-Frontend
 cp .env.example .env.local
+npm install --global npm@11.19.1
 npm ci
 npm run dev
 ```
@@ -197,6 +198,7 @@ Tomcat started on port 8083
 ```bash
 cd ../Iced-Latte-Frontend
 cp .env.example .env.local
+npm install --global npm@11.19.1
 npm ci
 npm run dev
 ```
@@ -372,7 +374,7 @@ docker compose --env-file .env.example --profile backend --profile frontend up -
 | Backend port `8083` already in use | Stop the process using the port, or run Docker with `BACKEND_HOST_PORT=8084` |
 | Frontend container cannot reach local backend | Rebuild frontend with `FRONTEND_DOCKER_API_URL=http://host.docker.internal:8083/api/v1` |
 | E2E tests fail immediately | Make sure the dev server is running on `http://localhost:3000` |
-| `npm ci` fails | Make sure Node.js is version 22.23.3 or higher |
+| `npm ci` fails | Use Node.js 22.23.3+ and npm 11.19.1 (pinned in CI and Docker); npm 10 misresolves the version-scoped security overrides |
 | Login returns `401` | Create a fresh account. With default local config, email sign-up logs you in immediately; if you enabled email confirmation or Google OAuth, complete that provider flow first |
 | Windows says `export` or `source` not found | Use IntelliJ for backend startup, or run the backend command in Git Bash |
 

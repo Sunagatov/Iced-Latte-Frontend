@@ -23,6 +23,9 @@ jobs:
           node-version: '22.23.3'
           cache: 'npm'
 
+      - name: Pin npm
+        run: npm install --global npm@11.19.1
+
       - name: Install dependencies
         run: npm ci
 
@@ -54,38 +57,6 @@ jobs:
             -Dsonar.tests=__tests__
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
 
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[OK] CI: Build/Test passed%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
-      - name: Notify Telegram on failure
-        if: failure()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[FAIL] CI: Build/Test failed%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
   npm-audit:
     name: NPM Dependency Audit
     runs-on: ubuntu-latest
@@ -100,43 +71,14 @@ jobs:
           node-version: '22.23.3'
           cache: 'npm'
 
+      - name: Pin npm
+        run: npm install --global npm@11.19.1
+
       - name: Install dependencies
         run: npm ci
 
       - name: Run npm audit
         run: npm audit --audit-level=high
-
-      - name: Notify Telegram on success
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[OK] NPM Audit: No high vulnerabilities found%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
-
-      - name: Notify Telegram on failure
-        if: failure()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          BRANCH: ${{ github.ref_name }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-          MSG: ${{ github.event.pull_request.title || github.event.head_commit.message }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          curl -s -X POST https://api.telegram.org/bot${BOT_TOKEN}/sendMessage \
-            -d chat_id=${CHAT_ID} \
-            -d text="[ALERT] NPM Audit: High vulnerabilities found%0ARepo: ${REPO}%0ABranch: ${BRANCH}%0ASha: ${SHA:0:7}%0ABy: ${ACTOR}%0AMsg: ${MSG}%0A${RUN_URL}"
 
   local-smoke:
     name: Local Provider-Disabled Smoke
@@ -162,6 +104,9 @@ jobs:
           node-version: '22.23.3'
           cache: 'npm'
           cache-dependency-path: Iced-Latte-Frontend/package-lock.json
+
+      - name: Pin npm
+        run: npm install --global npm@11.19.1
 
       - name: Install frontend dependencies
         working-directory: Iced-Latte-Frontend

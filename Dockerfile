@@ -62,7 +62,8 @@ ENV SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+# npm 10 misresolves version-scoped security overrides during clean installs.
+RUN npm install --global npm@11.19.1 && npm ci
 
 COPY src/ ./src/
 COPY public/ ./public/
