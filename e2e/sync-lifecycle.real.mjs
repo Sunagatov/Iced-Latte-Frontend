@@ -436,8 +436,11 @@ async function main() {
               .click()
             await expect(observerAvatar).toHaveCount(0)
             await page.locator('#logout-btn').click()
-            await expect(observer).toHaveURL(/signin/)
             await expect(observer.getByRole('heading', { name: 'Зуфар Updated', exact: true })).toHaveCount(0)
+            // A cold sign-in route still renders on the local Next dev server.
+            // Keep the privacy assertion first; allow the same navigation
+            // budget as the page actions instead of Playwright's default 5s.
+            await expect(observer).toHaveURL(/signin/, { timeout: 12000 })
             await observer.close()
             if (width === 390) await page.setViewportSize({ width: 390, height: 844 })
 
