@@ -45,6 +45,13 @@ export default function MobileFilterSidebar({
         event.preventDefault()
         dismiss()
       }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          dismiss()
+        }
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss()
       }}

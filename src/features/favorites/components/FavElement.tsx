@@ -39,7 +39,8 @@ export default function FavElement({
   ): void => {
     event.preventDefault()
     event.stopPropagation()
-    handleToggleFavourite()
+    // The action owns pending state and reports failures through the store.
+    void handleToggleFavourite()
   }
 
   if (view === 'grid') {

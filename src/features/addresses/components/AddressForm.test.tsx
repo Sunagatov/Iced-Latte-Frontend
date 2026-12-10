@@ -90,6 +90,40 @@ describe('AddressForm', () => {
     expect(screen.getByRole('dialog', { name: 'Add new address' })).toBeInTheDocument()
   })
 
+  it('closes once for Escape from an input and leaves other keys and inner clicks alone', () => {
+    const { onClose } = renderAddressForm()
+    const input = screen.getByLabelText('City')
+
+    fireEvent.click(input)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onClose).not.toHaveBeenCalled()
+
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes on backdrop click and restores focus and scrolling after unmount', () => {
+    const trigger = document.createElement('button')
+    const previousOverflow = document.body.style.overflow
+
+    document.body.append(trigger)
+    trigger.focus()
+    document.body.style.overflow = 'auto'
+    mockedUseAddressStore.mockReturnValue({ add, update })
+    const onClose = jest.fn()
+    const { unmount } = render(<AddressForm onClose={onClose} />)
+
+    expect(document.body.style.overflow).toBe('hidden')
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    unmount()
+    expect(trigger).toHaveFocus()
+    expect(document.body.style.overflow).toBe('auto')
+
+    trigger.remove()
+    document.body.style.overflow = previousOverflow
+  })
+
   it('closes the form after a successful create', async () => {
     const onClose = jest.fn()
 

@@ -42,6 +42,26 @@ describe('useFavoriteProductActions', () => {
     expect(result.current.isCartPending).toBe(true)
   })
 
+  it('handles a failed favourite mutation without reporting successful wishlist analytics', async () => {
+    const originalToggle = useFavouritesStore.getState().toggleFavourite
+    const toggleFavourite = jest.fn().mockRejectedValue(new Error('mutation failed'))
+
+    useFavouritesStore.setState({ toggleFavourite })
+    const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
+
+    try {
+      await act(async () => {
+        await expect(result.current.handleToggleFavourite()).resolves.toBeUndefined()
+      })
+      expect(toggleFavourite).toHaveBeenCalledWith(PRODUCT_ID)
+      expect(mockedTrackGoogleAnalyticsEvent).not.toHaveBeenCalled()
+    } finally {
+      act(() => {
+        useFavouritesStore.setState({ toggleFavourite: originalToggle })
+      })
+    }
+  })
+
   it('tracks add to cart with a minimal analytics item when product details are unavailable', () => {
     const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
 

@@ -104,6 +104,13 @@ export default function AddressForm({ editing, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="address-form-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+      }}
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose()
       }}
