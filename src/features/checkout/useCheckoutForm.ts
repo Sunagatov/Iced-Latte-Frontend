@@ -8,7 +8,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 import { useAuthStore } from '@/features/auth/public'
-import { captureAccountScope } from '@/features/auth/accountScope'
+import { captureAccountScope, useAccountScopeKey } from '@/features/auth/accountScope'
 import axios from 'axios'
 import { useAddressStore } from '@/features/addresses/store'
 import { useCartStore } from '@/features/cart/public'
@@ -96,6 +96,7 @@ function hasRequiredCheckoutFields(
 
 export function useCheckoutForm() {
   const { status, userData } = useAuthStore()
+  const accountKey = useAccountScopeKey()
   const hasSavedAddresses = useAddressStore(
     (state) => state.addresses.length > 0,
   )
@@ -108,20 +109,32 @@ export function useCheckoutForm() {
   const [error, setError] = useState('')
   const [turnstileToken, setTurnstileToken] = useState('')
   const turnstileRef = useRef<TurnstileInstance>(null)
-  const checkoutInFlightRef = useRef(false)
+  const checkoutInFlightRef = useRef<object | null>(null)
   const checkoutAttemptRef = useRef<{ fingerprint: string; key: string } | null>(null)
-  const formAccount = useRef(userData?.email ?? null)
+  const formAccount = useRef(accountKey)
+  const mounted = useRef(true)
 
   useEffect(() => {
-    const account = userData?.email ?? null
+    mounted.current = true
 
-    if (formAccount.current !== account) {
-      formAccount.current = account
+    return () => {
+      mounted.current = false
+      checkoutInFlightRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (formAccount.current !== accountKey) {
+      formAccount.current = accountKey
+      checkoutInFlightRef.current = null
+      checkoutAttemptRef.current = null
+      setLoading(false)
       setForm(getInitialFormValues())
       setSelectedAddress(null)
       setAddressMode('loading')
       setError('')
       setTurnstileToken('')
+      turnstileRef.current?.reset()
 
       return
     }
@@ -138,7 +151,7 @@ export function useCheckoutForm() {
       line: previous.line || userData.address?.line || '',
       postcode: previous.postcode || userData.address?.postcode || '',
     }))
-  }, [userData])
+  }, [accountKey, userData])
 
   const updateField =
     (field: keyof CheckoutFormValues) =>
@@ -148,6 +161,14 @@ export function useCheckoutForm() {
 
   const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
+
+    const account = captureAccountScope()
+
+    if (useAuthStore.getState().status !== 'authenticated' || formAccount.current !== account.key) {
+      setError('Please wait for your signed-in session before placing an order.')
+
+      return
+    }
 
     if (checkoutInFlightRef.current) {
       return
@@ -173,7 +194,10 @@ export function useCheckoutForm() {
       return
     }
 
-    checkoutInFlightRef.current = true
+    const request = {}
+    const current = () => mounted.current && account.isCurrent() && checkoutInFlightRef.current === request
+
+    checkoutInFlightRef.current = request
     setLoading(true)
 
     try {
@@ -185,7 +209,6 @@ export function useCheckoutForm() {
         return
       }
 
-      const account = captureAccountScope()
       const payload = {
         recipientName: trimmedForm.recipientName,
         recipientSurname: trimmedForm.recipientSurname,
@@ -229,8 +252,9 @@ export function useCheckoutForm() {
 
       // Redirect to Stripe Hosted Checkout; the backend webhook clears the cart
       // after payment confirmation.
-      if (account.isCurrent()) redirectToHostedCheckout(checkout.checkoutUrl)
+      if (current()) redirectToHostedCheckout(checkout.checkoutUrl)
     } catch (error) {
+      if (!current()) return
       // Validation errors (including an expired checkout session) explicitly
       // reject the attempt. Network errors and server failures remain uncertain.
       if (axios.isAxiosError(error) && [400, 422].includes(error.response?.status ?? 0)) {
@@ -240,8 +264,10 @@ export function useCheckoutForm() {
       setTurnstileToken('')
       turnstileRef.current?.reset()
     } finally {
-      checkoutInFlightRef.current = false
-      setLoading(false)
+      if (current()) {
+        checkoutInFlightRef.current = null
+        setLoading(false)
+      }
     }
   }
 
@@ -257,13 +283,13 @@ export function useCheckoutForm() {
     addressMode,
     canEditManualAddress:
       addressMode === 'new' || (status !== 'loading' && !hasSavedAddresses),
-    error,
+    error: formAccount.current === accountKey ? error : '',
     checkoutTurnstileEnabled,
-    form,
+    form: formAccount.current === accountKey ? form : getInitialFormValues(),
     handleSubmit,
     hostedCheckoutEnabled,
-    loading,
-    selectedAddress,
+    loading: formAccount.current === accountKey && loading,
+    selectedAddress: formAccount.current === accountKey ? selectedAddress : null,
     setAddressMode,
     setSelectedAddress,
     handleTurnstileVerify,

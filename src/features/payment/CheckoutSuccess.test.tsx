@@ -3,15 +3,18 @@ import type * as React from 'react'
 import { CheckoutSuccess } from '@/features/payment/CheckoutSuccess'
 import * as paymentApi from '@/features/payment/paymentApi'
 import { useCartStore } from '@/features/cart/public'
+import { useAuthStore } from '@/features/auth/store'
+import { fetchOrder } from '@/features/orders/ordersApi'
 import { trackGoogleAnalyticsEvent } from '@/shared/analytics/googleAnalytics'
 
 jest.mock('@/features/payment/paymentApi')
+jest.mock('@/features/orders/ordersApi')
 jest.mock('@/shared/analytics/googleAnalytics', () => ({
   __esModule: true,
   trackGoogleAnalyticsEvent: jest.fn(),
-  buildGoogleAnalyticsItems: jest.requireActual(
+  buildGoogleAnalyticsItem: jest.requireActual(
     '@/shared/analytics/googleAnalytics',
-  ).buildGoogleAnalyticsItems,
+  ).buildGoogleAnalyticsItem,
 }))
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -20,13 +23,24 @@ jest.mock('next/link', () => ({
   ),
 }))
 
+const originalHydrate = useCartStore.getState().hydrate
+const hydrate = jest.fn().mockResolvedValue(undefined)
+
 const mockedPaymentApi = jest.mocked(paymentApi)
 const mockedTrackGoogleAnalyticsEvent = jest.mocked(trackGoogleAnalyticsEvent)
 
 describe('CheckoutSuccess', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    useAuthStore.getState().setAuthenticated({ id: 'owner', email: 'owner@example.invalid' } as never)
+    jest.mocked(fetchOrder).mockImplementation(async id => ({
+      id, status: 'PAID', createdAt: '', itemsQuantity: 1,
+      itemsTotalPrice: id === 'o2' ? 6.5 : 9.99,
+      items: [{ id: 'ordered-item', productId: id === 'o2' ? 'p2' : 'p1',
+        productName: 'Ordered coffee', productPrice: id === 'o2' ? 6.5 : 9.99, productsQuantity: 1 }],
+    }))
     useCartStore.setState({
+      hydrate,
       count: 1,
       itemsIds: [{ productId: 'p1', productQuantity: 1 }],
       status: 'ready',
@@ -48,7 +62,9 @@ describe('CheckoutSuccess', () => {
     })
   })
 
-  it('resets cart after backend confirms PAID', async () => {
+  afterAll(() => { useCartStore.setState({ hydrate: originalHydrate }) })
+
+  it('refreshes the cart after backend confirms PAID', async () => {
     mockedPaymentApi.getCheckoutStatus.mockResolvedValue({
       orderId: 'o1',
       orderStatus: 'PAID',
@@ -61,7 +77,8 @@ describe('CheckoutSuccess', () => {
       expect(getByText('Payment confirmed!')).toBeInTheDocument()
     })
 
-    expect(useCartStore.getState().count).toBe(0)
+    expect(useCartStore.getState().count).toBe(1)
+    expect(hydrate).toHaveBeenCalledTimes(1)
     expect(mockedTrackGoogleAnalyticsEvent).toHaveBeenCalledWith(
       'purchase',
       expect.objectContaining({
@@ -126,63 +143,14 @@ describe('CheckoutSuccess', () => {
     })
   })
 
-  it('waits for hydrated cart items before tracking a purchase', async () => {
-    mockedPaymentApi.getCheckoutStatus.mockResolvedValue({
-      orderId: 'o1',
-      orderStatus: 'PAID',
-      paymentStatus: 'PAID',
-    })
-
+  it('tracks the paid order even when its cart has already been cleared by the server', async () => {
+    useCartStore.setState({ count: 0, tempItems: [], itemsIds: [], totalPrice: 0 })
+    mockedPaymentApi.getCheckoutStatus.mockResolvedValue({ orderId: 'o1', orderStatus: 'PAID', paymentStatus: 'PAID' })
     render(<CheckoutSuccess orderId="o1" />)
-
-    await act(async () => {
-      useCartStore.setState({
-        count: 2,
-        itemsIds: [
-          { productId: 'p1', productQuantity: 1 },
-          { productId: 'p2', productQuantity: 1 },
-        ],
-        status: 'ready',
-        tempItems: [
-          {
-            id: 'cart-item-1',
-            productInfo: {
-              id: 'p1',
-              name: 'Cold Brew',
-              price: 9.99,
-            },
-            productQuantity: 1,
-          },
-          {
-            id: 'cart-item-2',
-            productInfo: {
-              id: 'p2',
-              name: 'Oat Milk Latte',
-              price: 6.5,
-            },
-            productQuantity: 1,
-          },
-        ],
-        totalPrice: 16.49,
-        isSync: true,
-        lastError: null,
-        pendingProductIds: new Set(),
-      })
-    })
-
-    await waitFor(() => {
-      expect(mockedTrackGoogleAnalyticsEvent).toHaveBeenCalledWith(
-        'purchase',
-        expect.objectContaining({
-          transaction_id: 'o1',
-          value: 16.49,
-          items: expect.arrayContaining([
-            expect.objectContaining({ item_id: 'p1', quantity: 1 }),
-            expect.objectContaining({ item_id: 'p2', quantity: 1 }),
-          ]),
-        }),
-      )
-    })
+    await waitFor(() => expect(mockedTrackGoogleAnalyticsEvent).toHaveBeenCalledWith('purchase', expect.objectContaining({
+      transaction_id: 'o1', value: 9.99,
+      items: [expect.objectContaining({ item_id: 'p1', quantity: 1 })],
+    })))
   })
 
   it('shows error state when API call fails', async () => {

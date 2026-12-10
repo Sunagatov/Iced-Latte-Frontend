@@ -89,6 +89,78 @@ describe('useCheckoutForm', () => {
     )
   })
 
+  it('resets private form and address selection for a different UUID even with the same email', () => {
+    const { result } = renderHook(() => useCheckoutForm())
+
+    act(() => result.current.setSelectedAddress({ id: 'address-old', city: 'Private city' } as never))
+    act(() => useAuthStore.getState().setAuthenticated({
+      ...useAuthStore.getState().userData!, id: 'another-account', firstName: 'Other person',
+    }))
+    expect(result.current.selectedAddress).toBeNull()
+    expect(result.current.form.recipientName).toBe('Other person')
+  })
+
+  it('does not apply a checkout failure from the previous account to the new form', async () => {
+    let reject!: (error: Error) => void
+
+    mockedPaymentApi.createCheckout.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
+    const { result } = renderHook(() => useCheckoutForm())
+    let pending!: Promise<void>
+
+    act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
+    act(() => useAuthStore.getState().setAuthenticated({
+      ...useAuthStore.getState().userData!, id: 'u2', email: 'new@example.invalid',
+    }))
+    await act(async () => { reject(new Error('old request failed')); await pending })
+    expect(result.current.error).toBe('')
+  })
+
+  it('keeps the new account request locked when an old request finishes', async () => {
+    const complete: Array<(value: Awaited<ReturnType<typeof paymentApi.createCheckout>>) => void> = []
+
+    mockedPaymentApi.createCheckout.mockImplementation(() => new Promise(resolve => { complete.push(resolve) }))
+    const { result } = renderHook(() => useCheckoutForm())
+    let old!: Promise<void>
+    let current!: Promise<void>
+
+    act(() => { old = result.current.handleSubmit(mockSubmitEvent()) })
+    act(() => useAuthStore.getState().setAuthenticated({ ...useAuthStore.getState().userData!, id: 'new-account' }))
+    act(() => { current = result.current.handleSubmit(mockSubmitEvent()) })
+    expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2)
+    const response = { orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' }
+
+    await act(async () => { complete[0](response); await old })
+    expect(result.current.loading).toBe(true)
+    expect(mockedRedirectToHostedCheckout).not.toHaveBeenCalled()
+    await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
+    expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2)
+    await act(async () => { complete[1](response); await current })
+    expect(result.current.loading).toBe(false)
+    expect(mockedRedirectToHostedCheckout).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not redirect to checkout after its form unmounts', async () => {
+    let complete!: (value: Awaited<ReturnType<typeof paymentApi.createCheckout>>) => void
+
+    mockedPaymentApi.createCheckout.mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
+    const { result, unmount } = renderHook(() => useCheckoutForm())
+    let pending!: Promise<void>
+
+    act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
+    unmount()
+    await act(async () => { complete({ orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' }); await pending })
+    expect(mockedRedirectToHostedCheckout).not.toHaveBeenCalled()
+  })
+
+  it('does not create a checkout until the signed-in session is confirmed', async () => {
+    useAuthStore.getState().setLoading()
+    const { result } = renderHook(() => useCheckoutForm())
+
+    await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
+    expect(mockedPaymentApi.createCheckout).not.toHaveBeenCalled()
+    expect(result.current.error).toMatch(/signed-in session/)
+  })
+
   it('includes Turnstile token when checkout Turnstile is enabled', async () => {
     mockCheckoutTurnstileEnabled = true
     mockedPaymentApi.createCheckout.mockResolvedValue({

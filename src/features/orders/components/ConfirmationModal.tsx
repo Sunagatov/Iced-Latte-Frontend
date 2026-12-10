@@ -27,19 +27,52 @@ export default function ConfirmationModal({
   children,
 }: Readonly<ConfirmationModalProps>) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
+  const onCancelRef = useRef(onCancel)
   const titleId = useId()
+
+  useEffect(() => { onCancelRef.current = onCancel }, [onCancel])
 
   useOnClickOutside(panelRef as React.RefObject<HTMLDivElement>, onCancel)
 
   useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    const panel = panelRef.current
+
+    document.body.style.overflow = 'hidden'
+    cancelButtonRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onCancelRef.current()
+      } else if (e.key === 'Tab') {
+        const controls = Array.from(panel?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
+        ) ?? [])
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        const outside = !panel?.contains(document.activeElement)
+
+        if (e.shiftKey && (document.activeElement === first || outside)) {
+          e.preventDefault()
+          last?.focus()
+        } else if (!e.shiftKey && (document.activeElement === last || outside)) {
+          e.preventDefault()
+          first?.focus()
+        }
+      }
     }
 
     document.addEventListener('keydown', onKey)
 
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onCancel])
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [])
 
   const confirmColors = {
     danger: 'bg-red-600 hover:bg-red-700 text-white',
@@ -63,6 +96,7 @@ export default function ConfirmationModal({
         {children}
         <div className="mt-5 flex justify-end gap-3">
           <button
+            ref={cancelButtonRef}
             type="button"
             onClick={onCancel}
             className="text-secondary hover:bg-secondary rounded-lg px-4 py-2 text-sm font-medium transition"

@@ -63,6 +63,7 @@ npm run test:e2e:report
 | Checkout | `checkout.e2e.ts` | 🔴 High | protected route, form, submit behavior |
 | Orders | `profile-orders.e2e.ts` | 🟡 Medium | order history and order states |
 | Order detail recovery | `sync-lifecycle.real.mjs` via backend `SyncBrowserIntegrationTest` | 🔴 High | A disposable local order's first detail read fails; visible error and retry recover real backend data on desktop/mobile. No payment or production account is used. |
+| Checkout and confirmation boundaries | `CheckoutSuccess.regressions.test.tsx`, `useCheckoutForm.test.ts`, `useOrderCardController.test.ts` and `sync-lifecycle.real.mjs` | 🔴 High | Old receipts preserve the current cart; analytics use order snapshots; late responses cannot cross accounts/navigation. Browser checks verify confirmation focus/Tab/Escape and a real unpaid local receipt without a Stripe session. |
 | Profile | `profile-orders.e2e.ts`, profile tests | 🟡 Medium | profile display/edit behavior |
 
 ---

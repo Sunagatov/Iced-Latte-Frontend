@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useCartStore } from '@/features/cart/public'
+import { useAuthStore } from '@/features/auth/store'
+import { captureAccountScope, useAccountScopeKey } from '@/features/auth/accountScope'
+import { fetchOrder } from '@/features/orders/ordersApi'
 import { getCheckoutStatus } from '@/features/payment/public'
 import {
-  buildGoogleAnalyticsItems,
+  buildGoogleAnalyticsItem,
   trackGoogleAnalyticsEvent,
 } from '@/shared/analytics/googleAnalytics'
 import { ROUTES } from '@/shared/config/routes'
@@ -14,105 +17,95 @@ const MAX_RETRIES = 5
 const POLL_INTERVAL_MS = 2000
 const FAILED_ORDER_STATUSES = new Set(['PAYMENT_FAILED', 'PAYMENT_EXPIRED'])
 const FAILED_PAYMENT_STATUSES = new Set([
-  'FAILED',
-  'EXPIRED',
-  'REFUNDED',
-  'RECONCILIATION_FAILED',
+  'FAILED', 'EXPIRED', 'REFUNDED', 'RECONCILIATION_FAILED',
 ])
+const FULFILLED_ORDER_STATUSES = new Set(['SHIPPED', 'DELIVERED', 'DELIVERY', 'FINISHED'])
+const PAID_ORDER_STATUSES = new Set(['PAID', 'SHIPPED', 'DELIVERED'])
+
+type ConfirmationStatus = 'loading' | 'paid' | 'pending' | 'failed' | 'error'
 
 export function CheckoutSuccess({ orderId }: { orderId: string }) {
-  const { resetCart } = useCartStore()
-  const cartItems = useCartStore((state) => state.tempItems)
-  const totalPrice = useCartStore((state) => state.totalPrice)
-  const cartStatus = useCartStore((state) => state.status)
-  const [status, setStatus] = useState<
-    'loading' | 'paid' | 'pending' | 'failed' | 'error'
-  >('loading')
-  const [retries, setRetries] = useState(0)
-  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const purchaseTrackedOrderIdRef = useRef<string | null>(null)
+  const accountKey = useAccountScopeKey()
+  const confirmationKey = JSON.stringify([accountKey, orderId])
+  const hydrateCart = useCartStore((state) => state.hydrate)
+  const [view, setView] = useState<{ key: string; status: ConfirmationStatus }>({
+    key: confirmationKey, status: 'loading',
+  })
+  const trackedReceipt = useRef<string | null>(null)
 
   useEffect(() => {
-    setStatus('loading')
-    setRetries(0)
-    purchaseTrackedOrderIdRef.current = null
-  }, [orderId])
-
-  useEffect(() => {
+    const account = captureAccountScope()
     const controller = new AbortController()
-
-    if (retryTimerRef.current) {
-      clearTimeout(retryTimerRef.current)
-      retryTimerRef.current = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let retries = 0
+    const current = () => !controller.signal.aborted && account.isCurrent()
+    const show = (status: ConfirmationStatus) => {
+      if (current()) setView({ key: confirmationKey, status })
     }
+
+    show('loading')
+    if (useAuthStore.getState().status !== 'authenticated') return
 
     async function poll() {
       try {
         const result = await getCheckoutStatus(orderId, controller.signal)
 
-        if (result.orderStatus === 'PAID') {
-          setStatus('paid')
+        if (!current()) return
+        if (result.orderId !== orderId) throw new Error('Unexpected checkout receipt')
+        if (FAILED_ORDER_STATUSES.has(result.orderStatus) ||
+          (result.paymentStatus && FAILED_PAYMENT_STATUSES.has(result.paymentStatus))) {
+          show('failed')
 
           return
         }
+        if (result.orderStatus === 'PAID' ||
+          (result.paymentStatus === 'PAID' && FULFILLED_ORDER_STATUSES.has(result.orderStatus))) {
+          show('paid')
+          // The server decides which items remain. An old receipt must never
+          // clear a live cart that may already contain a different purchase.
+          void hydrateCart().catch(() => {})
+          if (trackedReceipt.current === confirmationKey) return
+          try {
+            const order = await fetchOrder(orderId, controller.signal)
 
-        if (
-          FAILED_ORDER_STATUSES.has(result.orderStatus) ||
-          (result.paymentStatus && FAILED_PAYMENT_STATUSES.has(result.paymentStatus))
-        ) {
-          setStatus('failed')
+            if (!current() || order.id !== orderId || !PAID_ORDER_STATUSES.has(order.status)) return
+            trackedReceipt.current = confirmationKey
+            trackGoogleAnalyticsEvent('purchase', {
+              currency: 'USD', transaction_id: order.id, value: order.itemsTotalPrice,
+              items: order.items.map(item => buildGoogleAnalyticsItem({
+                id: item.productId, name: item.productName,
+                price: item.productPrice, quantity: item.productsQuantity,
+              })),
+            })
+          } catch {
+            // Missing analytics data does not negate confirmed payment.
+          }
 
           return
         }
-
         if (result.orderStatus === 'PENDING_PAYMENT' && retries < MAX_RETRIES) {
-          retryTimerRef.current = setTimeout(() => {
-            retryTimerRef.current = null
-            setRetries((r) => r + 1)
+          timer = setTimeout(() => {
+            retries += 1
+            void poll()
           }, POLL_INTERVAL_MS)
 
           return
         }
-
-        setStatus('pending')
+        show('pending')
       } catch {
-        if (!controller.signal.aborted) {
-          setStatus('error')
-        }
+        show('error')
       }
     }
 
     void poll()
 
-    return () => controller.abort()
-  }, [orderId, retries])
-
-  useEffect(() => {
-    if (status !== 'paid' || purchaseTrackedOrderIdRef.current === orderId) {
-      return
-    }
-
-    if (cartStatus !== 'ready' || cartItems.length === 0) {
-      return
-    }
-
-    purchaseTrackedOrderIdRef.current = orderId
-    trackGoogleAnalyticsEvent('purchase', {
-      currency: 'USD',
-      transaction_id: orderId,
-      value: totalPrice,
-      items: buildGoogleAnalyticsItems(cartItems),
-    })
-    resetCart()
-  }, [cartItems, cartStatus, orderId, resetCart, status, totalPrice])
-
-  useEffect(() => {
     return () => {
-      if (retryTimerRef.current) {
-        clearTimeout(retryTimerRef.current)
-      }
+      controller.abort()
+      if (timer) clearTimeout(timer)
     }
-  }, [])
+  }, [accountKey, confirmationKey, hydrateCart, orderId])
+
+  const status = view.key === confirmationKey ? view.status : 'loading'
 
   if (status === 'loading') {
     return (
@@ -120,7 +113,7 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-black" />
         <p className="text-lg">Confirming your payment…</p>
         <p className="text-sm text-gray-500">
-          Test payment only — no real money is charged.
+          Payment confirmation may take a moment.
         </p>
       </div>
     )
@@ -132,9 +125,6 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         <div className="text-4xl">✅</div>
         <h1 className="text-2xl font-bold">Payment confirmed!</h1>
         <p className="text-gray-600">Your order has been placed successfully.</p>
-        <p className="text-sm text-gray-400">
-          This was a test payment — no real money was charged.
-        </p>
         <Link
           href={ROUTES.orders}
           className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"

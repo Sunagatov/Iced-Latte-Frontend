@@ -14,6 +14,7 @@ import type {
   OrderSummaryDto,
 } from '@/features/orders/orderTypes'
 import { ROUTES } from '@/shared/config/routes'
+import { captureAccountScope, useAccountScopeKey } from '@/features/auth/accountScope'
 
 export type OrderActionModal = 'cancel' | 'refund' | null
 
@@ -27,6 +28,7 @@ export function useOrderCardController({
   onStatusChange,
 }: UseOrderCardControllerParams) {
   const router = useRouter()
+  const accountKey = useAccountScopeKey()
   const [expanded, setExpanded] = useState(false)
   const [detail, setDetail] = useState<OrderDetailDto | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
@@ -38,6 +40,28 @@ export function useOrderCardController({
   const hydrateCart = useCartStore((state) => state.hydrate)
   const detailRequestRef = useRef<AbortController | null>(null)
   const previousStatusRef = useRef(order.status)
+  const mounted = useRef(true)
+  const previousAccountRef = useRef(accountKey)
+  const captureAction = useCallback(() => {
+    const account = captureAccountScope()
+
+    return () => mounted.current && account.isCurrent()
+  }, [])
+
+  useEffect(() => {
+    if (previousAccountRef.current === accountKey) return
+    previousAccountRef.current = accountKey
+    detailRequestRef.current?.abort()
+    detailRequestRef.current = null
+    setDetail(null)
+    setExpanded(false)
+    setLoadingDetail(false)
+    setActionLoading(false)
+    setActionError('')
+    setActionMessage('')
+    setModal(null)
+    setRefundReason('')
+  }, [accountKey])
 
   useEffect(() => {
     if (previousStatusRef.current !== order.status) {
@@ -52,12 +76,17 @@ export function useOrderCardController({
   }, [order.status])
 
   useEffect(() => {
+    mounted.current = true
+
     return () => {
+      mounted.current = false
       detailRequestRef.current?.abort()
     }
   }, [])
 
   const retryDetail = useCallback(async () => {
+    const current = captureAction()
+
     detailRequestRef.current?.abort()
     const controller = new AbortController()
 
@@ -68,27 +97,27 @@ export function useOrderCardController({
       const data = await fetchOrder(order.id, controller.signal)
 
       if (
-        !controller.signal.aborted &&
+        current() && !controller.signal.aborted &&
         detailRequestRef.current === controller
       ) {
         setDetail(data)
       }
     } catch {
-      if (controller.signal.aborted) {
+      if (!current() || controller.signal.aborted) {
         return
       }
 
       setActionError('Could not load order details.')
     } finally {
       if (
-        !controller.signal.aborted &&
+        current() && !controller.signal.aborted &&
         detailRequestRef.current === controller
       ) {
         setLoadingDetail(false)
         detailRequestRef.current = null
       }
     }
-  }, [order.id])
+  }, [captureAction, order.id])
 
   const handleToggle = useCallback(async () => {
     if (expanded) {
@@ -104,6 +133,8 @@ export function useOrderCardController({
   }, [expanded, detail, retryDetail])
 
   const handleCancel = async () => {
+    const current = captureAction()
+
     setModal(null)
     setActionLoading(true)
     setActionError('')
@@ -111,16 +142,18 @@ export function useOrderCardController({
     try {
       const updated = await cancelOrder(order.id)
 
+      if (!current()) return
       setDetail(updated)
       onStatusChange?.()
     } catch {
-      setActionError('Could not cancel order.')
+      if (current()) setActionError('Could not cancel order.')
     } finally {
-      setActionLoading(false)
+      if (current()) setActionLoading(false)
     }
   }
 
   const handleRefund = async () => {
+    const current = captureAction()
     const reason = refundReason.trim() || undefined
 
     setModal(null)
@@ -134,16 +167,19 @@ export function useOrderCardController({
         reason ? { reason } : undefined,
       )
 
+      if (!current()) return
       setDetail(updated)
       onStatusChange?.()
     } catch {
-      setActionError('Could not request refund.')
+      if (current()) setActionError('Could not request refund.')
     } finally {
-      setActionLoading(false)
+      if (current()) setActionLoading(false)
     }
   }
 
   const handleReorder = async () => {
+    const current = captureAction()
+
     setActionLoading(true)
     setActionError('')
     setActionMessage('')
@@ -152,13 +188,16 @@ export function useOrderCardController({
     try {
       const result = await reorderOrder(order.id)
 
+      if (!current()) return
       msg =
         result.unavailableItems.length > 0
           ? `${result.addedItems} items added. ${result.unavailableItems.length} unavailable.`
           : `${result.addedItems} items added to cart.`
     } catch {
-      setActionError('Could not re-order.')
-      setActionLoading(false)
+      if (current()) {
+        setActionError('Could not re-order.')
+        setActionLoading(false)
+      }
 
       return
     }
@@ -166,11 +205,12 @@ export function useOrderCardController({
     try {
       await hydrateCart()
     } catch {
-      setActionError('Items were added, but the cart could not refresh.')
+      if (current()) setActionError('Items were added, but the cart could not refresh.')
     } finally {
-      setActionLoading(false)
+      if (current()) setActionLoading(false)
     }
 
+    if (!current()) return
     setActionMessage(msg)
     router.push(ROUTES.cart)
   }
