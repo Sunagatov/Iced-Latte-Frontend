@@ -17,12 +17,12 @@ import {
   trackGoogleAnalyticsEvent,
 } from '@/shared/analytics/googleAnalytics'
 import {
+  createCheckout,
   checkoutTurnstileEnabled,
   getCheckoutErrorMessage,
   getCheckoutUnavailableMessage,
   hostedCheckoutEnabled,
 } from '@/features/payment/public'
-import { createCheckout } from '@/features/payment/public'
 import type { DeliveryAddress } from '@/features/addresses/public'
 import type {
   CheckoutAddressMode,
@@ -92,6 +92,15 @@ function hasRequiredCheckoutFields(
   return Boolean(
     hasRecipient && form.country && form.city && form.line && form.postcode,
   )
+}
+
+function getCheckoutPreflightError(hasItems: boolean, turnstileToken: string): string | null {
+  if (!hostedCheckoutEnabled) return getCheckoutUnavailableMessage()
+  if (!hasItems) return 'Your cart is empty. Add items before placing an order.'
+  if (checkoutTurnstileEnabled && !turnstileToken)
+    return 'Please complete verification before placing your order.'
+
+  return null
 }
 
 export function useCheckoutForm() {
@@ -176,20 +185,10 @@ export function useCheckoutForm() {
 
     setError('')
 
-    if (!hostedCheckoutEnabled) {
-      setError(getCheckoutUnavailableMessage())
+    const preflightError = getCheckoutPreflightError(tempItems.length > 0, turnstileToken)
 
-      return
-    }
-
-    if (tempItems.length === 0) {
-      setError('Your cart is empty. Add items before placing an order.')
-
-      return
-    }
-
-    if (checkoutTurnstileEnabled && !turnstileToken) {
-      setError('Please complete verification before placing your order.')
+    if (preflightError) {
+      setError(preflightError)
 
       return
     }

@@ -52,7 +52,7 @@ export default function ConfirmationModal({
           'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
         ) ?? [])
         const first = controls[0]
-        const last = controls[controls.length - 1]
+        const last = controls.at(-1)
         const outside = !panel?.contains(document.activeElement)
 
         if (e.shiftKey && (document.activeElement === first || outside)) {

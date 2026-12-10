@@ -24,7 +24,7 @@ const PAID_ORDER_STATUSES = new Set(['PAID', 'SHIPPED', 'DELIVERED'])
 
 type ConfirmationStatus = 'loading' | 'paid' | 'pending' | 'failed' | 'error'
 
-export function CheckoutSuccess({ orderId }: { orderId: string }) {
+export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
   const accountKey = useAccountScopeKey()
   const confirmationKey = JSON.stringify([accountKey, orderId])
   const hydrateCart = useCartStore((state) => state.hydrate)
