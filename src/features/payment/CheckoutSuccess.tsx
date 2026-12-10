@@ -113,7 +113,7 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-black" />
         <p className="text-lg">Confirming your payment…</p>
         <p className="text-sm text-gray-500">
-          Payment confirmation may take a moment.
+          Test payment only — no real money is charged.
         </p>
       </div>
     )
@@ -125,6 +125,9 @@ export function CheckoutSuccess({ orderId }: { orderId: string }) {
         <div className="text-4xl">✅</div>
         <h1 className="text-2xl font-bold">Payment confirmed!</h1>
         <p className="text-gray-600">Your order has been placed successfully.</p>
+        <p className="text-sm text-gray-400">
+          This was a test payment — no real money was charged.
+        </p>
         <Link
           href={ROUTES.orders}
           className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"

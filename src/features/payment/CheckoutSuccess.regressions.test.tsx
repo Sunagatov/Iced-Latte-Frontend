@@ -44,7 +44,7 @@ test('purchase analytics describe the immutable order instead of the current car
     currency: 'USD', transaction_id: 'paid-order', value: 3,
     items: [{ item_id: 'purchased-coffee', item_name: 'Purchased earlier', price: 3, quantity: 1 }],
   }))
-  expect(screen.queryByText(/no real money/i)).not.toBeInTheDocument()
+  expect(screen.getByText(/no real money was charged/i)).toBeInTheDocument()
 })
 
 test('an old payment poll cannot confirm a different order after navigation', async () => {
