@@ -477,10 +477,12 @@ async function main() {
             await expect(confirmation).toHaveCount(0)
             await expect(cancelAction).toBeFocused()
             await expect.poll(() => orderPage.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
-            // This local order has no payment/provider session. Its actual
-            // status endpoint must leave the receipt pending, without Stripe.
+            // This stack deliberately disables Stripe. Its real confirmation
+            // route must show an unverified fallback, never invent payment.
             await orderPage.goto(`${config.url}/checkout/success?order_id=${localOrder.id}`)
-            await expect(orderPage.getByRole('heading', { name: 'Payment not yet confirmed' })).toBeVisible()
+            await expect(orderPage.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+            await expect(orderPage.getByRole('link', { name: 'View your orders' })).toHaveAttribute('href', '/orders')
+            await expect(orderPage.getByRole('heading', { name: 'Payment confirmed!' })).toHaveCount(0)
             await expect(orderPage.getByText(/no real money/i)).toHaveCount(0)
             await orderPage.close()
             await page.locator('#logout-btn').click()
