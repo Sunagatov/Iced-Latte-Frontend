@@ -47,14 +47,14 @@ jobs:
       - name: Install Java for Sonar scanner
         # Use the verified runner JDK instead of the failing JRE provisioning API.
         # The authenticated analysis itself remains enabled and fail-closed.
-        # setup-java exports JAVA_HOME for the scanner engine below.
+        # The native scan action runs on this runner and can use JAVA_HOME.
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
 
       - name: SonarCloud analysis
-        uses: SonarSource/sonarcloud-github-action@383f7e52eae3ab0510c3cb0e7d9d150bbaeab838 # v3
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
