@@ -376,6 +376,7 @@ docker compose --env-file .env.example --profile backend --profile frontend up -
 | E2E tests fail immediately | Make sure the dev server is running on `http://localhost:3000` |
 | `npm ci` fails | Use Node.js 22.23.3+ and npm 11.19.1 (pinned in CI and Docker); npm 10 misresolves the version-scoped security overrides |
 | Sonar scanner runtime provisioning fails | CI installs Temurin 25 and uses that explicit Java executable instead of downloading another JRE. Analysis and authentication remain enabled; a later analysis permission error still requires valid project access. |
+| Sonar reports a missing test directory | Keep analysis paths in `sonar-project.properties`. Tests live alongside source in `src` and under `e2e`; the inclusion patterns classify test files separately from application code. The old root `__tests__` directory is no longer used. |
 | Login returns `401` | Create a fresh account. With default local config, email sign-up logs you in immediately; if you enabled email confirmation or Google OAuth, complete that provider flow first |
 | Windows says `export` or `source` not found | Use IntelliJ for backend startup, or run the backend command in Git Bash |
 

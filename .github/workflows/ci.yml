@@ -60,11 +60,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           args: >
-            -Dsonar.projectKey=Sunagatov_Iced-Latte-Frontend
-            -Dsonar.organization=zufar
-            -Dsonar.sources=src
-            -Dsonar.tests=__tests__
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
             -Dsonar.scanner.skipJreProvisioning=true
             -Dsonar.scanner.javaExePath=${{ env.JAVA_HOME }}/bin/java
 
