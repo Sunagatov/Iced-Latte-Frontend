@@ -4,6 +4,9 @@ import { MAX_CART_ITEM_QUANTITY, useCartStore } from '@/features/cart/public'
 import { useFavouritesStore } from '@/features/favorites/public'
 import { trackGoogleAnalyticsEvent } from '@/shared/analytics/googleAnalytics'
 import { useFavoriteProductActions } from '@/features/favorites/useFavoriteProductActions'
+import { getProductByIds } from '@/features/products/api'
+
+jest.mock('@/features/products/api', () => ({ getProductByIds: jest.fn() }))
 
 jest.mock('@/shared/analytics/googleAnalytics', () => ({
   __esModule: true,
@@ -17,6 +20,7 @@ describe('useFavoriteProductActions', () => {
   beforeEach(() => {
     useAuthStore.getState().setAnonymous()
     jest.clearAllMocks()
+    jest.mocked(getProductByIds).mockReset().mockResolvedValue([])
     useCartStore.setState({
       count: 0,
       isSync: false,
@@ -62,10 +66,10 @@ describe('useFavoriteProductActions', () => {
     }
   })
 
-  it('tracks add to cart with a minimal analytics item when product details are unavailable', () => {
+  it('tracks add to cart with a minimal analytics item when product details are unavailable', async () => {
     const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
 
-    act(() => {
+    await act(async () => {
       result.current.addToCart()
     })
 
@@ -76,6 +80,55 @@ describe('useFavoriteProductActions', () => {
         items: [{ item_id: PRODUCT_ID, quantity: 1 }],
       },
     )
+  })
+
+  it('does not count a real guest favourite rollback as a successful wishlist change', async () => {
+    useFavouritesStore.setState({ favouriteIds: [] })
+    jest.mocked(getProductByIds).mockRejectedValueOnce(new Error('catalog unavailable'))
+    const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
+
+    await act(async () => { await result.current.handleToggleFavourite() })
+
+    expect(useFavouritesStore.getState().favouriteIds).not.toContain(PRODUCT_ID)
+    expect(mockedTrackGoogleAnalyticsEvent).not.toHaveBeenCalled()
+  })
+
+  it('counts a pending guest favourite once and ignores a second overlapping click', async () => {
+    useFavouritesStore.setState({ favouriteIds: [] })
+    let resolve!: (products: Awaited<ReturnType<typeof getProductByIds>>) => void
+
+    jest.mocked(getProductByIds).mockReturnValueOnce(new Promise(done => { resolve = done }))
+    const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
+    const click = result.current.handleToggleFavourite
+
+    await act(async () => {
+      const first = click()
+
+      await click()
+      expect(mockedTrackGoogleAnalyticsEvent).not.toHaveBeenCalled()
+      resolve([])
+      await first
+    })
+    expect(mockedTrackGoogleAnalyticsEvent).toHaveBeenCalledTimes(1)
+    expect(mockedTrackGoogleAnalyticsEvent).toHaveBeenCalledWith('add_to_wishlist', expect.any(Object))
+  })
+
+  it('does not attribute a late favourite completion to a different account', async () => {
+    useFavouritesStore.setState({ favouriteIds: [] })
+    let resolve!: (products: Awaited<ReturnType<typeof getProductByIds>>) => void
+
+    jest.mocked(getProductByIds).mockReturnValueOnce(new Promise(done => { resolve = done }))
+    const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
+
+    await act(async () => {
+      const pending = result.current.handleToggleFavourite()
+
+      useAuthStore.getState().setAnonymous()
+      useAuthStore.getState().setAuthenticated({ id: 'another-user', email: 'other@example.invalid' } as never)
+      resolve([])
+      await pending
+    })
+    expect(mockedTrackGoogleAnalyticsEvent).not.toHaveBeenCalled()
   })
 
   it('does not track add to cart when the item is already at the quantity limit', () => {

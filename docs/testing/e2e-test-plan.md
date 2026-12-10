@@ -62,6 +62,7 @@ npm run test:e2e:report
 | Favorites | `favourites.e2e.ts` | 🟡 Medium | toggle, list page, empty state |
 | Checkout | `checkout.e2e.ts` | 🔴 High | protected route, form, submit behavior |
 | Orders | `profile-orders.e2e.ts` | 🟡 Medium | order history and order states |
+| Order detail recovery | `sync-lifecycle.real.mjs` via backend `SyncBrowserIntegrationTest` | 🔴 High | A disposable local order's first detail read fails; visible error and retry recover real backend data on desktop/mobile. No payment or production account is used. |
 | Profile | `profile-orders.e2e.ts`, profile tests | 🟡 Medium | profile display/edit behavior |
 
 ---

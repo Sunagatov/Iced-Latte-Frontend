@@ -34,9 +34,11 @@ class MockXMLHttpRequest {
   url?: string
   body?: File | FormData
   status = 200
+  timeout = 0
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
   onabort: (() => void) | null = null
+  ontimeout: (() => void) | null = null
   private progressListener?: (event: {
     lengthComputable: boolean
     loaded: number
@@ -478,6 +480,35 @@ describe('user api', () => {
         }),
       },
     })
+  })
+
+  it.each(['PUT', 'POST'])('ends a stalled %s storage upload with a retryable timeout', async (method) => {
+    process.env.NEXT_PUBLIC_AVATAR_UPLOAD_MODE = 'presigned'
+    const controller = new AbortController()
+    const removeListener = jest.spyOn(controller.signal, 'removeEventListener')
+
+    mockedApi.mockResolvedValueOnce({ data: {
+      uploadId: 'upload-timeout', status: 'PENDING_UPLOAD',
+      upload: { method, url: 'https://uploads.example.com/avatar.png' },
+    } })
+    xhrBehaviors.push({ defer: true })
+
+    const upload = userApi.uploadImage(new File(['avatar'], 'avatar.png', { type: 'image/png' }), undefined, { signal: controller.signal })
+
+    // Allow the intent response to reach the actual storage-upload implementation.
+    await Promise.resolve()
+    await Promise.resolve()
+    const xhr = xhrInstances[0]
+
+    expect(xhr.timeout).toBe(60_000)
+    expect(xhr.ontimeout).toEqual(expect.any(Function))
+    xhr.ontimeout?.()
+    await expect(upload).rejects.toMatchObject({ response: { data: {
+      type: 'https://iced-latte.local/errors/avatar-upload-timeout',
+    } } })
+    expect(removeListener).toHaveBeenCalledWith('abort', expect.any(Function))
+    expect(mockedApi).toHaveBeenCalledTimes(1)
+    removeListener.mockRestore()
   })
 
   it('uploadImage can be aborted before the presigned flow completes', async () => {

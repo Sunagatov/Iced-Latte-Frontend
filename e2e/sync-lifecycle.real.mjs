@@ -435,6 +435,34 @@ async function main() {
               .getByRole('button', { name: 'Overview', exact: true })
               .click()
             await expect(observerAvatar).toHaveCount(0)
+            // A failed detail read must be visible and retry the real local
+            // order, without inventing a production order or making a payment.
+            const createdOrder = await context.request.post(config.url + '/api/proxy/orders', {
+              headers: { Origin: config.url, 'Idempotency-Key': crypto.randomUUID() },
+              data: {
+                recipientName: 'Local', recipientSurname: 'Browser',
+                address: { country: 'UK', city: 'London', line: '1 Test Street', postcode: 'SW1A 1AA' },
+              },
+            })
+            expect(createdOrder.status()).toBe(201)
+            const localOrder = await createdOrder.json()
+            const orderPage = await context.newPage()
+            let detailReads = 0
+            await orderPage.route(`**/api/proxy/orders/${localOrder.id}`, (route) => {
+              if (++detailReads === 1)
+                return route.fulfill({ status: 503, json: { message: 'Injected local detail-read failure' } })
+              return route.continue()
+            })
+            await orderPage.goto(config.url + '/orders')
+            const orderToggle = orderPage.getByRole('button', { name: new RegExp(`Order #${localOrder.id.slice(0, 8)}`, 'i') })
+            await orderToggle.click()
+            await expect(orderPage.getByRole('alert')).toHaveText(/Could not load order details/)
+            await orderPage.getByRole('button', { name: 'Retry order details' }).click()
+            await expect(orderPage.getByRole('button', { name: 'Buy again' })).toBeVisible()
+            await expect(orderToggle).toHaveAttribute('aria-expanded', 'true')
+            await expect(orderPage.getByRole('alert')).toHaveCount(0)
+            expect(detailReads).toBe(2)
+            await orderPage.close()
             await page.locator('#logout-btn').click()
             await expect(observer.getByRole('heading', { name: 'Зуфар Updated', exact: true })).toHaveCount(0)
             // A cold sign-in route still renders on the local Next dev server.

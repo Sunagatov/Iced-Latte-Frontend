@@ -38,6 +38,7 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
     loadingDetail,
     modal,
     refundReason,
+    retryDetail,
     setModal,
     setRefundReason,
   } = useOrderCardController({ order, onStatusChange })
@@ -125,9 +126,6 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
                   </div>
                 )}
 
-                {actionError && (
-                  <p className="text-negative text-xs">{actionError}</p>
-                )}
                 {actionMessage && (
                   <p className="text-positive text-xs">{actionMessage}</p>
                 )}
@@ -166,6 +164,16 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
                   ? `${order.firstItemName}${(order.itemCount ?? 0) > 1 ? ` + ${(order.itemCount ?? 1) - 1} more` : ''}`
                   : 'Order details'}
               </p>
+            )}
+            {actionError && (
+              <div role="alert" className="text-negative text-xs">
+                <p>{actionError}</p>
+                {!detail && !loadingDetail && (
+                  <button type="button" className="mt-2 underline" onClick={retryDetail}>
+                    Retry order details
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

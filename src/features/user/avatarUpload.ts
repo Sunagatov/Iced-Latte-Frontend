@@ -11,6 +11,7 @@ import type { ErrorResponse } from '@/shared/types/ErrorResponse'
 
 const AVATAR_UPLOAD_POLL_INTERVAL_MS = 1000
 const AVATAR_UPLOAD_POLL_MAX_ATTEMPTS = 20
+const AVATAR_STORAGE_UPLOAD_TIMEOUT_MS = 60_000
 
 export type AvatarUploadStage =
   | 'requesting-upload-intent'
@@ -243,6 +244,7 @@ function uploadWithXhr(
     let settled = false
 
     xhr.open(method, url)
+    xhr.timeout = AVATAR_STORAGE_UPLOAD_TIMEOUT_MS
 
     for (const [key, value] of Object.entries(headers)) {
       xhr.setRequestHeader(key, value)
@@ -273,6 +275,15 @@ function uploadWithXhr(
           'Avatar upload request failed before the file reached storage.',
         ),
       )
+    }
+
+    xhr.ontimeout = () => {
+      settled = true
+      options?.signal?.removeEventListener('abort', handleAbort)
+      reject(avatarUploadError(
+        'avatar-upload-timeout',
+        'Avatar upload timed out. Please try again.',
+      ))
     }
 
     xhr.onabort = () => {

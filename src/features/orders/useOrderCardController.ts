@@ -57,6 +57,39 @@ export function useOrderCardController({
     }
   }, [])
 
+  const retryDetail = useCallback(async () => {
+    detailRequestRef.current?.abort()
+    const controller = new AbortController()
+
+    detailRequestRef.current = controller
+    setLoadingDetail(true)
+    setActionError('')
+    try {
+      const data = await fetchOrder(order.id, controller.signal)
+
+      if (
+        !controller.signal.aborted &&
+        detailRequestRef.current === controller
+      ) {
+        setDetail(data)
+      }
+    } catch {
+      if (controller.signal.aborted) {
+        return
+      }
+
+      setActionError('Could not load order details.')
+    } finally {
+      if (
+        !controller.signal.aborted &&
+        detailRequestRef.current === controller
+      ) {
+        setLoadingDetail(false)
+        detailRequestRef.current = null
+      }
+    }
+  }, [order.id])
+
   const handleToggle = useCallback(async () => {
     if (expanded) {
       detailRequestRef.current?.abort()
@@ -67,38 +100,8 @@ export function useOrderCardController({
     }
 
     setExpanded(true)
-    if (!detail) {
-      detailRequestRef.current?.abort()
-      const controller = new AbortController()
-
-      detailRequestRef.current = controller
-      setLoadingDetail(true)
-      try {
-        const data = await fetchOrder(order.id, controller.signal)
-
-        if (
-          !controller.signal.aborted &&
-          detailRequestRef.current === controller
-        ) {
-          setDetail(data)
-        }
-      } catch {
-        if (controller.signal.aborted) {
-          return
-        }
-
-        setActionError('Could not load order details.')
-      } finally {
-        if (
-          !controller.signal.aborted &&
-          detailRequestRef.current === controller
-        ) {
-          setLoadingDetail(false)
-          detailRequestRef.current = null
-        }
-      }
-    }
-  }, [expanded, detail, order.id])
+    if (!detail) await retryDetail()
+  }, [expanded, detail, retryDetail])
 
   const handleCancel = async () => {
     setModal(null)
@@ -192,6 +195,7 @@ export function useOrderCardController({
     loadingDetail,
     modal,
     refundReason,
+    retryDetail,
     setModal,
     setRefundReason,
   }

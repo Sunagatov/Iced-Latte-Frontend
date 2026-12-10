@@ -125,4 +125,20 @@ describe('OrderCard', () => {
     expect(screen.getByText('Shipped')).toBeInTheDocument()
     expect(screen.queryByText('Paid')).not.toBeInTheDocument()
   })
+
+  it('exposes a detail-load failure and retries without collapsing the order', async () => {
+    mockedOrdersApi.fetchOrder.mockRejectedValueOnce(new Error('temporary read failure'))
+      .mockResolvedValueOnce(detail)
+    render(<OrderCard order={order} />)
+    const opener = screen.getByRole('button', { name: /order #order-12/i })
+
+    fireEvent.click(opener)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load order details.')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry order details' }))
+    await screen.findByRole('button', { name: /buy again/i })
+
+    expect(opener).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mockedOrdersApi.fetchOrder).toHaveBeenCalledTimes(2)
+  })
 })

@@ -17,6 +17,7 @@ import {
 } from '@/features/favorites/state/favoritesStore'
 import { getClientAuthStatus } from '@/shared/auth/sessionStatus'
 import { useAuthStore } from '@/features/auth/store'
+import { captureAccountScope } from '@/features/auth/accountScope'
 
 type ProductAnalyticsInfo = {
   brandName?: string | null
@@ -157,9 +158,19 @@ export function useFavoriteProductActions(
     }
 
     const shouldTrackAsAdd = !isFavourited
+    const account = captureAccountScope()
 
     try {
       await toggleFavourite(productId)
+      const state = useFavouritesStore.getState()
+
+      // A store operation can resolve after a rollback or while another click
+      // owns the pending request. Only the confirmed outcome belongs in analytics.
+      if (
+        !account.isCurrent() ||
+        state.pendingIds.has(productId) ||
+        state.favouriteIds.includes(productId) !== shouldTrackAsAdd
+      ) return
       trackGoogleAnalyticsEvent(
         shouldTrackAsAdd ? 'add_to_wishlist' : 'remove_from_wishlist',
         {
