@@ -44,6 +44,15 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Install Java for Sonar scanner
+        # Use the verified runner JDK instead of the failing JRE provisioning API.
+        # The authenticated analysis itself remains enabled and fail-closed.
+        # setup-java exports JAVA_HOME for the scanner engine below.
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
       - name: SonarCloud analysis
         uses: SonarSource/sonarcloud-github-action@383f7e52eae3ab0510c3cb0e7d9d150bbaeab838 # v3
         env:
@@ -56,6 +65,8 @@ jobs:
             -Dsonar.sources=src
             -Dsonar.tests=__tests__
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+            -Dsonar.scanner.skipJreProvisioning=true
+            -Dsonar.scanner.javaExePath=${{ env.JAVA_HOME }}/bin/java
 
   npm-audit:
     name: NPM Dependency Audit
