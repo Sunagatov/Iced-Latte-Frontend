@@ -64,20 +64,21 @@ export function getProductCartSlotId(
 }
 
 export function createItemsIdsFromCart(cartItems: ICartItem[]): ICartPushItem[] {
-  return normalizeCartItems(normalizeCartItemList(cartItems).map((item) => ({
+  return normalizeCartItemList(cartItems).map((item) => ({
     productId: item.productInfo.id,
     productQuantity: item.productQuantity,
-  })))
+  }))
+}
+
+function normalizeQuantity(quantity: number): number {
+  return Math.min(Math.max(Math.trunc(quantity), 0), MAX_CART_ITEM_QUANTITY)
 }
 
 export function normalizeCartItems(cartItems: ICartPushItem[]): ICartPushItem[] {
   const quantitiesByProductId = new Map<string, number>()
 
   cartItems.forEach((item) => {
-    const productQuantity = Math.min(
-      Math.max(Math.trunc(item.productQuantity), 0),
-      MAX_CART_ITEM_QUANTITY,
-    )
+    const productQuantity = normalizeQuantity(item.productQuantity)
 
     if (productQuantity <= 0) return
 
@@ -99,10 +100,7 @@ export function normalizeCartItemList(cartItems: ICartItem[]): ICartItem[] {
   const itemsByProductId = new Map<string, ICartItem>()
 
   cartItems.forEach((item) => {
-    const productQuantity = Math.min(
-      Math.max(Math.trunc(item.productQuantity), 0),
-      MAX_CART_ITEM_QUANTITY,
-    )
+    const productQuantity = normalizeQuantity(item.productQuantity)
 
     if (productQuantity <= 0) return
 
