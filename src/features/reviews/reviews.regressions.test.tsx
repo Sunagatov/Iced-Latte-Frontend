@@ -250,3 +250,29 @@ it('does not reuse another account\'s My Reviews cache', async () => {
   await screen.findByText('Review 2')
   expect(screen.queryByText('Review 1')).not.toBeInTheDocument()
 })
+
+it('expands a 301-character review and collapses back to the first 300 characters', async () => {
+  const preview = 'a'.repeat(300)
+  const full = preview + 'b'
+
+  rows[0] = { ...makeReview(1), text: full }
+  section()
+  expect(await screen.findByText(preview)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Read more' }))
+  expect(screen.getByText(full)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
+  expect(screen.getByText(preview)).toBeInTheDocument()
+})
+
+it('restores the delete control after a fresh lookup of the signed-in user’s review', async () => {
+  getOwn.mockResolvedValue(makeReview(1))
+  const first = section()
+
+  expect(await screen.findByRole('button', { name: 'Delete review' })).toBeEnabled()
+  first.unmount()
+  getOwn.mockClear()
+  section()
+  expect(await screen.findByRole('button', { name: 'Delete review' })).toBeEnabled()
+  expect(getOwn).toHaveBeenCalled()
+  expect(screen.getAllByRole('button', { name: 'Delete review' })).toHaveLength(1)
+})

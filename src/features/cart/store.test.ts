@@ -483,6 +483,26 @@ describe('cart store — clearCart (guest)', () => {
 })
 
 describe('cart store — removeFullProduct (guest)', () => {
+  it('removes the last unit of one product without losing the other cart rows', () => {
+    useCartStore.setState({
+      itemsIds: [
+        { productId: 'p1', productQuantity: 1 },
+        { productId: 'p2', productQuantity: 2 },
+      ],
+      tempItems: [makeCartItem('p1', 1), makeCartItem('p2', 2)],
+      count: 3,
+      totalPrice: 30,
+      isSync: false,
+    })
+    useCartStore.getState().removeFullProduct('p1')
+    const { itemsIds, tempItems, count, totalPrice } = useCartStore.getState()
+
+    expect(itemsIds).toEqual([{ productId: 'p2', productQuantity: 2 }])
+    expect(tempItems.map((item) => item.productInfo.id)).toEqual(['p2'])
+    expect(count).toBe(2)
+    expect(totalPrice).toBe(20)
+  })
+
   it('removes item from guest cart', () => {
     useCartStore.setState({
       itemsIds: [{ productId: 'p1', productQuantity: 1 }],
