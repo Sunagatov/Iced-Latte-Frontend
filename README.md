@@ -50,16 +50,12 @@
 
 ## 🏆 Recognition
 
-Iced Latte is not just a demo repository. The broader project ecosystem has been noticed by developers, contributors, mentors, tooling companies, and engineering communities.
-
-| Recognition | Why it matters | Proof |
+| Recognition | Background | Related link |
 |---|---|---|
-| **1. 🔥 GitHub Trending**<br><sub>May 22, 2024</sub> | The backend repository reached GitHub Trending and gained **85 stars in one day** with **27 active contributors**. | [Archive](https://archive.ph/DRsD8) |
+| **1. 🔥 GitHub Trending**<br><sub>May 22, 2024</sub> | The backend repository reached GitHub Trending and gained **85 stars in one day** with **27 active contributors**. | [Star history](https://github.com/Sunagatov/Iced-Latte/stargazers) |
 | **2. 🥉 KaiCode 2024 Finalist**<br><sub>Developer festival selection</sub> | Selected among **412 applications** for a developer festival backed by Huawei. | [KaiCode 2024](https://www.kaicode.org/2024.html#jury) |
 | **3. 🛠️ JetBrains Tooling Support**<br><sub>Contributor tooling support</sub> | JetBrains granted **8 All Products Pack licenses** to support contributors. | [JetBrains OSS](https://www.jetbrains.com/community/opensource/) |
 | **4. 👨‍💻 Recommended by a GitHub Star**<br><sub>Community endorsement</sub> | Publicly recommended as a strong Java project example, with contributors sharing their experience. | [LinkedIn post](https://www.linkedin.com/feed/update/urn:li:activity:7195685359710617602/) |
-
-> ⭐ These milestones show that Iced Latte is a real collaborative engineering project, not a toy example.
 
 ---
 
@@ -127,7 +123,15 @@ npm test
 npm run test:e2e
 ```
 
-> 🎭 E2E tests require the app running on `http://localhost:3000`.
+Playwright starts the local dev server by default. For an existing server, set
+`PLAYWRIGHT_EXTERNAL_SERVER=true` and set `BASE_URL` if it differs from
+`http://localhost:3000`. See the [E2E test plan](docs/testing/e2e-test-plan.md).
+
+**Check the API client**
+
+With [the backend](https://github.com/Sunagatov/Iced-Latte) checked out in
+`../Iced-Latte`, run `npm run api:check` from a clean working tree. This regenerates
+the browser clients and reports any differences from the committed files.
 
 ---
 
@@ -225,7 +229,7 @@ Commercial use, remote hosting, publication, redistribution, sublicensing, forks
 ## 📞 Contact
 
 - 💬 **Telegram community:** [Project community](https://t.me/zufarexplained)
-- 👤 **Personal Telegram:** [@lucky_1uck](https://web.telegram.org/k/#@lucky_1uck)
+- 👤 **Personal Telegram:** [@lucky_1uck](https://t.me/lucky_1uck)
 - 📱 **WhatsApp:** [Message me](https://wa.me/447405503609)
 - 📧 **Email:** [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/Iced-Latte-Frontend/issues)
@@ -239,5 +243,4 @@ The SDK loads separately after startup and collects error types/script locations
 Core Web Vitals and numeric outcomes for failed or slow requests. It does not
 collect error message text, request URLs, headers, bodies, form values, user IDs
 or session IDs. Each page has a 60-signal/minute limit; telemetry failures do
-not change application requests. Server routing, ingestion limits and dashboard
-configuration belong to Vault.
+not change application requests. Leave the URL unset to keep telemetry disabled in local builds.
