@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for contributing to Iced Latte.
+See the [frontend contribution guide](.github/CONTRIBUTING.md) for the review process, local checks and pull request guidelines.
 
 ## Contribution License
 

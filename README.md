@@ -8,7 +8,8 @@
     <a href="https://iced-latte.uk/">🌐 Live Demo</a> ·
     <a href="docs/getting-started.md">🚀 Getting Started</a> ·
     <a href="https://github.com/Sunagatov/Iced-Latte">🔌 Backend API</a> ·
-    <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/issues?q=is%3Aopen+label%3A%22good+first+issue%22">🟢 Good First Issues</a> ·
+    <a href=".github/CONTRIBUTING.md">🤝 Contributing</a> ·
+    <a href="https://github.com/Sunagatov/Iced-Latte/blob/development/CHANGELOG.md">Changelog</a> ·
     <a href="https://t.me/zufarexplained">💬 Community</a>
   </p>
 
@@ -21,7 +22,6 @@
   <p>
     <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/Sunagatov/Iced-Latte-Frontend?style=flat-square&logo=github"></a>
     <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/Sunagatov/Iced-Latte-Frontend?style=flat-square&logo=github"></a>
-    <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/issues?q=is%3Aopen+label%3A%22good+first+issue%22"><img alt="Good First Issues" src="https://img.shields.io/github/issues/Sunagatov/Iced-Latte-Frontend/good%20first%20issue?style=flat-square&label=good%20first%20issues"></a>
     <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/issues"><img alt="Open Issues" src="https://img.shields.io/github/issues/Sunagatov/Iced-Latte-Frontend?style=flat-square&logo=github"></a>
   </p>
   <p>
@@ -198,7 +198,7 @@ Iced Latte is built in the open and welcomes contributors who want practical exp
 
 | I want to... | Start here |
 |---|---|
-| 🟢 Make my first contribution | Pick a [`good first issue`](https://github.com/Sunagatov/Iced-Latte-Frontend/issues?q=is%3Aopen+label%3A%22good+first+issue%22) and comment "I'm on it" |
+| 🟢 Make my first contribution | Browse [open issues](https://github.com/Sunagatov/Iced-Latte-Frontend/issues) and agree on the scope with a maintainer |
 | 🐛 Report a bug | [Open an issue](https://github.com/Sunagatov/Iced-Latte-Frontend/issues/new) with clear observed vs expected behavior |
 | 💡 Suggest a feature | Start a [Discussion](https://github.com/Sunagatov/Iced-Latte-Frontend/discussions) before implementation |
 | 🔧 Make a larger change | Comment on the issue first so hidden constraints can be clarified |

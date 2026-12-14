@@ -33,6 +33,7 @@ const frontendExcludedSchemasBySpec: Record<string, (string | RegExp)[]> = {
     'DeliveryAddressRequest',
   ],
   payment: [
+    'StripeWebhookPayload',
     'CreateAvatarUploadRequest',
     'AvatarUploadIntentResponse',
     'AvatarUploadStatusResponse',

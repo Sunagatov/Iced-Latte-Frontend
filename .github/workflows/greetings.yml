@@ -14,14 +14,10 @@ jobs:
       pull-requests: write
     steps:
       - name: Greet contributor
-        uses: actions/first-interaction@v3
+        uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d # v3.1.0
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-message: |
-            Hello there! 
-
-            We truly appreciate you taking the time to create a new issue for our project on GitHub. Your input helps us improve and grow. Thank you!
-          pr-message: |
-            Hello there! 
-
-            Thank you for your contribution! We're delighted to see your Pull Request in our GitHub repository. Your efforts make a difference. Thanks a lot!
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          issue_message: |
+            Thanks for opening your first issue! For a bug report, please include the steps to reproduce it, your browser version and what you expected to see.
+          pr_message: |
+            Thanks for your first pull request! Please include how you tested the change and a screenshot for any visible UI changes.
