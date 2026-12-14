@@ -71,13 +71,13 @@ Iced Latte started in 2022 as a private pet project. It was later opened to the 
 
 ## 📊 Repository Ecosystem
 
-Iced Latte is split into three focused repositories so contributors can work on backend, frontend, or QA independently.
+Use the [feature index](https://github.com/Sunagatov/Iced-Latte-Docs#feature-index) to find the page, API contract or test suite for a feature.
 
 | Repository | What it contains | Best for | Stats |
 |---|---|---|---|
 | 🔧 [Backend](https://github.com/Sunagatov/Iced-Latte) | Java 25, Spring Boot 4, PostgreSQL, Redis, MinIO, Stripe, OpenAPI | Backend engineers, Java learners, API contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte?style=flat-square) |
 | 🎨 [Frontend](https://github.com/Sunagatov/Iced-Latte-Frontend) | Next.js, React, TypeScript, TailwindCSS, product UI, frontend tests | Frontend engineers, UI contributors, React learners | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-Frontend?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-Frontend?style=flat-square) |
-| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Test automation, quality workflows, end-to-end coverage | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
+| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Python API tests and browser tests | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
 
 > ⭐ If this project helps you learn or inspires you, please give it a star — it helps more contributors discover the ecosystem.
 
@@ -165,6 +165,10 @@ the browser clients and reports any differences from the committed files.
 
 ## 📁 Project Structure
 
+See [session synchronization](docs/architecture/session-sync.md) for how account
+changes affect pending requests. The [support chat widget](src/features/support-chat)
+uses the [support chat API](https://github.com/Sunagatov/Iced-Latte/blob/development/src/main/resources/api-specs/support-chat-openapi.yaml).
+
 ```
 src/
 ├── app/                   # Next App Router entries, route handlers, shell layout, providers
@@ -173,21 +177,25 @@ src/
 │   └── providers/         # App bootstrap and global runtime wiring
 ├── features/              # Product/domain slices
 │   ├── addresses/         # Delivery address management
-│   ├── auth/              # Sign-in, sign-up, password reset, auth guards
+│   ├── auth/              # Sign-in, registration, OAuth callbacks and password reset
 │   ├── cart/              # Shopping cart flows and state
 │   ├── checkout/          # Checkout flow
 │   ├── favorites/         # Favorites
 │   ├── home/              # Home page route and hero section
+│   ├── legal/             # Terms of use
 │   ├── orders/            # Orders and order success
 │   ├── payment/           # Payment-facing frontend logic
 │   ├── products/          # Catalog and product details
 │   ├── reviews/           # Reviews and ratings
 │   ├── session/           # Session orchestration across auth/cart/favorites
+│   ├── support-chat/      # Customer support widget and conversation API
 │   └── user/              # Profile and user account flows
 ├── shared/                # Cross-feature building blocks
-│   ├── api/               # Axios client
+│   ├── analytics/         # Google Analytics integration
+│   ├── api/               # Axios client and generated API bindings
 │   ├── auth/              # Cookies, token helpers, session tracing
 │   ├── config/            # Feature flags, routes, constants
+│   ├── observability/     # Browser telemetry
 │   ├── types/             # Shared TypeScript types
 │   ├── ui/                # Reusable UI primitives
 │   └── utils/             # Generic utilities
