@@ -1,3 +1,4 @@
+import { getRetryAfterDelayMs } from '@/shared/api/retryAfter'
 import { render, waitFor } from '@testing-library/react'
 import type {
   AxiosError,
@@ -6,7 +7,6 @@ import type {
 } from 'axios'
 import { createElement } from 'react'
 import AuthInterceptor, {
-  getRetryAfterDelayMs,
   isAuthRefreshExcludedRequest,
   isRateLimitRetrySafeRequest,
 } from '@/app/providers/AuthInterceptor'
@@ -108,14 +108,14 @@ describe('AuthInterceptor URL guards', () => {
     expect(isAuthRefreshExcludedRequest('/api/proxy/products')).toBe(false)
   })
 
-  it('clamps retry-after delays to a safe browser wait', () => {
+  it('preserves the full server delay for rate-limited reads', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-06-06T12:00:00.000Z'))
 
     try {
       expect(getRetryAfterDelayMs(undefined)).toBe(5000)
       expect(getRetryAfterDelayMs('2')).toBe(2000)
       expect(getRetryAfterDelayMs('Sat, 06 Jun 2026 12:00:03 GMT')).toBe(3000)
-      expect(getRetryAfterDelayMs('120')).toBe(60000)
+      expect(getRetryAfterDelayMs('120')).toBe(120000)
       expect(getRetryAfterDelayMs('-1')).toBe(5000)
       expect(getRetryAfterDelayMs('not-a-number')).toBe(5000)
     } finally {

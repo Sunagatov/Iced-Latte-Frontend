@@ -38,3 +38,29 @@ it.each([401, 429])('retries HTTP %s through the real client without duplicating
 
   expect(urls).toEqual(['/api/proxy/users', '/api/proxy/users'])
 })
+
+it('declines an automatic retry when the server requires more than one minute', async () => {
+  render(createElement(AuthInterceptor, null, null))
+  const adapter = jest.fn(async (config) => {
+    throw new AxiosError(
+      'Limited',
+      'ERR_BAD_REQUEST',
+      config,
+      {},
+      {
+        data: {},
+        status: 429,
+        statusText: 'Limited',
+        headers: { 'retry-after': '120' },
+        config,
+      },
+    )
+  })
+
+  await expect(
+    api.get('/products', { cache: false, adapter }),
+  ).rejects.toMatchObject({
+    response: { status: 429 },
+  })
+  expect(adapter).toHaveBeenCalledTimes(1)
+})

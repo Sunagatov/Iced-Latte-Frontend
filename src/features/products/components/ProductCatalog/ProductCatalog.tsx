@@ -1,11 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AxiosError } from 'axios'
+import { isAxiosError, type AxiosError } from 'axios'
+import { getRetryAfterDelayMs } from '@/shared/api/retryAfter'
 import useSWRInfinite from 'swr/infinite'
 import { twMerge } from 'tailwind-merge'
 import { useMediaQuery } from 'usehooks-ts'
-import { CATALOG_PAGE_SIZE_WIDE, CATALOG_PAGE_SIZE_DEFAULT } from '@/shared/config/constants'
+import {
+  CATALOG_PAGE_SIZE_WIDE,
+  CATALOG_PAGE_SIZE_DEFAULT,
+} from '@/shared/config/constants'
 import FilterSidebar from '@/features/products/components/FilterSidebar/FilterSidebar'
 import Filters from '@/features/products/components/FilterSidebar/Filters'
 import { usePriceFilter } from '@/features/products/components/FilterSidebar/usePriceFilter'
@@ -15,15 +19,16 @@ import {
   buildCatalogProductsPath,
   flattenProductPages,
 } from '@/features/products/catalogQuery'
-import {
-  useProductFiltersStore,
-} from '@/features/products/store'
+import { useProductFiltersStore } from '@/features/products/store'
 import type { IProductsList } from '@/features/products/types'
 import ScrollUpBtn from '@/shared/ui/ScrollUpButton'
 import ActiveFilterChips from './ActiveFilterChips'
 import CatalogToolbar from './CatalogToolbar'
 import LoadMoreControl from './LoadMoreControl'
 import ProductList from '../ProductList'
+import ProductReadError from '../ProductReadError'
+
+type CatalogError = AxiosError & { retryAt?: number }
 
 interface IProductCatalogProps {
   brands: string[]
@@ -35,7 +40,9 @@ export default function ProductCatalog({
   sellers,
 }: Readonly<IProductCatalogProps>) {
   const toPriceFilter = useProductFiltersStore((state) => state.toPriceFilter)
-  const fromPriceFilter = useProductFiltersStore((state) => state.fromPriceFilter)
+  const fromPriceFilter = useProductFiltersStore(
+    (state) => state.fromPriceFilter,
+  )
   const selectedBrandOptions = useProductFiltersStore(
     (state) => state.selectedBrandOptions,
   )
@@ -51,52 +58,80 @@ export default function ProductCatalog({
   const resetFilters = useProductFiltersStore((state) => state.resetFilters)
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
   const priceFilter = usePriceFilter()
-  const isDesktop = useMediaQuery('(min-width: 1100px)', { initializeWithValue: false })
+  const isDesktop = useMediaQuery('(min-width: 1100px)', {
+    initializeWithValue: false,
+  })
   const isMobileDrawerVisible = isMobileFilterOpen && !isDesktop
   const closeMobileFilter = useCallback(() => setIsMobileFilterOpen(false), [])
   const previousProductSize = useRef<number | null>(null)
   const isWideScreen = useMediaQuery('(min-width: 1440px)')
-  const productSize = isWideScreen ? CATALOG_PAGE_SIZE_WIDE : CATALOG_PAGE_SIZE_DEFAULT
+  const productSize = isWideScreen
+    ? CATALOG_PAGE_SIZE_WIDE
+    : CATALOG_PAGE_SIZE_DEFAULT
 
-  const { data, error, isLoading, isValidating, mutate, size, setSize } = useSWRInfinite<
-    IProductsList,
-    AxiosError
-  >(
-    (pageIndex: number, previousData: IProductsList) => {
-      if (previousData && previousData.totalPages - 1 === previousData.page) {
-        return null
-      }
+  const limitedRead = useRef<CatalogError | null>(null)
+  const { data, error, isLoading, isValidating, mutate, size, setSize } =
+    useSWRInfinite<IProductsList, CatalogError>(
+      (pageIndex: number, previousData: IProductsList) => {
+        if (previousData && previousData.totalPages - 1 === previousData.page) {
+          return null
+        }
 
-      return buildCatalogProductsPath({
-        brandOptions: selectedBrandOptions,
-        fromPriceFilter,
-        pageIndex,
-        productSize,
-        ratingFilter,
-        searchQuery,
-        sellerOptions: selectedSellerOptions,
-        sortOption: selectedSortOption,
-        toPriceFilter,
-      })
-    },
-    (key: string) => getAllProducts(key),
-    {
-      initialSize: 1,
-      onErrorRetry: (retryError, _key, _config, revalidate, { retryCount }) => {
-        const status = retryError?.response?.status
-
-        if (status && status >= 400 && status < 500 && status !== 429) return
-        if (retryCount >= 3) return
-
-        const retryAfter = retryError?.response?.headers?.['retry-after']
-        const delay = status === 429 && retryAfter ? Number(retryAfter) * 1000 : 5000
-
-        setTimeout(() => {
-          void revalidate({ retryCount })
-        }, Number.isFinite(delay) ? delay : 5000)
+        return buildCatalogProductsPath({
+          brandOptions: selectedBrandOptions,
+          fromPriceFilter,
+          pageIndex,
+          productSize,
+          ratingFilter,
+          searchQuery,
+          sellerOptions: selectedSellerOptions,
+          sortOption: selectedSortOption,
+          toPriceFilter,
+        })
       },
-    },
-  )
+      async (key: string) => {
+        // Focus, reconnect and pagination must also respect the last rate limit.
+        const previous = limitedRead.current
+
+        if (previous?.retryAt && previous.retryAt > Date.now()) throw previous
+        try {
+          return await getAllProducts(key)
+        } catch (err) {
+          if (isAxiosError(err) && err.response?.status === 429) {
+            const delay = getRetryAfterDelayMs(
+              err.response.headers?.['retry-after'],
+            )
+            const retryAt = Math.max(
+              Date.now() + delay,
+              limitedRead.current?.retryAt ?? 0,
+            )
+
+            limitedRead.current = Object.assign(err, { retryAt })
+          }
+          throw err
+        }
+      },
+      {
+        initialSize: 1,
+        onErrorRetry: (
+          retryError,
+          _key,
+          _config,
+          revalidate,
+          { retryCount },
+        ) => {
+          const status = retryError?.response?.status
+
+          // The API interceptor already owns the single rate-limit retry.
+          if (status && status >= 400 && status < 500) return
+          if (retryCount >= 3) return
+
+          setTimeout(() => {
+            void revalidate({ retryCount })
+          }, 5000)
+        },
+      },
+    )
 
   const totalPages = data?.[0]?.totalPages ?? 0
   const products = flattenProductPages(data)
@@ -105,6 +140,7 @@ export default function ProductCatalog({
   const isWaitingForNextPage = loadedPages > 0 && size > loadedPages
   const isFetchingNextPage = isWaitingForNextPage && isValidating
   const loadMoreError = isWaitingForNextPage && !isValidating && Boolean(error)
+  const limited = error?.response?.status === 429
 
   useEffect(() => {
     if (previousProductSize.current === null) {
@@ -145,7 +181,7 @@ export default function ProductCatalog({
     <section
       id="catalog"
       className={twMerge(
-        'mx-4 mb-4 mt-2 scroll-mt-[120px] text-center min-[1124px]:mt-4',
+        'mx-4 mt-2 mb-4 scroll-mt-[120px] text-center min-[1124px]:mt-4',
       )}
     >
       <div
@@ -183,38 +219,72 @@ export default function ProductCatalog({
         <div className="flex w-full justify-center gap-x-8">
           {!isMobileDrawerVisible && (
             <FilterSidebar className="sticky top-[120px] hidden max-h-[calc(100vh-140px)] self-start overflow-y-auto min-[1100px]:block">
-              <Filters brands={brands} sellers={sellers} priceFilter={priceFilter} />
+              <Filters
+                brands={brands}
+                sellers={sellers}
+                priceFilter={priceFilter}
+              />
             </FilterSidebar>
           )}
           {isMobileDrawerVisible && (
-            <MobileFilterSidebar id="mobile-filter-sidebar" onClose={closeMobileFilter}>
-              <Filters brands={brands} sellers={sellers} priceFilter={priceFilter} />
+            <MobileFilterSidebar
+              id="mobile-filter-sidebar"
+              onClose={closeMobileFilter}
+            >
+              <Filters
+                brands={brands}
+                sellers={sellers}
+                priceFilter={priceFilter}
+              />
             </MobileFilterSidebar>
           )}
-          <ProductList
-            products={products}
-            error={error}
-            isLoading={isLoading}
-            isRetrying={isValidating}
-            searchQuery={searchQuery}
-            onResetFilters={resetFilters}
-            onRetry={() => {
-              void mutate().catch(() => {})
-            }}
-            onSuggestionClick={(query) => setFilters({ searchQuery: query })}
-            onPriceSuggestionClick={() => {
-              resetFilters()
-              setFilters({ searchQuery: '', fromPriceFilter: '', toPriceFilter: '20' })
-            }}
-          />
+          {limited && !loadedPages ? (
+            <ProductReadError
+              retryAt={error.retryAt}
+              busy={isValidating}
+              onRetry={() => {
+                void mutate().catch(() => {})
+              }}
+            />
+          ) : (
+            <ProductList
+              products={products}
+              error={error}
+              isLoading={isLoading}
+              isRetrying={isValidating}
+              searchQuery={searchQuery}
+              onResetFilters={resetFilters}
+              onRetry={() => {
+                void mutate().catch(() => {})
+              }}
+              onSuggestionClick={(query) => setFilters({ searchQuery: query })}
+              onPriceSuggestionClick={() => {
+                resetFilters()
+                setFilters({
+                  searchQuery: '',
+                  fromPriceFilter: '',
+                  toPriceFilter: '20',
+                })
+              }}
+            />
+          )}
         </div>
 
-        <LoadMoreControl
-          isFetchingNextPage={isFetchingNextPage}
-          isVisible={hasNextPage && !isFetchingNextPage}
-          loadMoreError={loadMoreError}
-          onLoadMore={handleLoadMore}
-        />
+        {limited && loadMoreError ? (
+          <ProductReadError
+            more
+            retryAt={error.retryAt}
+            busy={isValidating}
+            onRetry={handleLoadMore}
+          />
+        ) : (
+          <LoadMoreControl
+            isFetchingNextPage={isFetchingNextPage}
+            isVisible={hasNextPage && !isFetchingNextPage}
+            loadMoreError={loadMoreError}
+            onLoadMore={handleLoadMore}
+          />
+        )}
         <ScrollUpBtn />
       </div>
     </section>

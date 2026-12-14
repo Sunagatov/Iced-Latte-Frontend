@@ -60,9 +60,17 @@ export default function CartPage() {
     }
   }, [authStatus, hydrated, count, tempItems.length, status, hydrate])
 
-  if (authStatus === 'loading' || !hydrated || status === 'loading') {
+  const waitingForItems =
+    count > 0 && tempItems.length === 0 && status === 'idle'
+
+  if (
+    authStatus === 'loading' ||
+    !hydrated ||
+    status === 'loading' ||
+    waitingForItems
+  ) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
+      <div className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center">
         <Loader />
       </div>
     )
@@ -70,7 +78,7 @@ export default function CartPage() {
 
   if (status === 'error') {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+      <div className="flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center gap-3 text-center">
         <p className="text-secondary text-sm">
           {lastError ?? 'Failed to load your cart.'}
         </p>

@@ -6,4 +6,11 @@ export const metadata: Metadata = {
   description: 'Review the items in your Iced Latte cart.',
 }
 
-export default CartPage
+export default function CartRoute() {
+  // Keep the footer below the fold across loading, empty, failed and full carts.
+  return (
+    <div className="min-h-[calc(100svh-3.5rem)]">
+      <CartPage />
+    </div>
+  )
+}

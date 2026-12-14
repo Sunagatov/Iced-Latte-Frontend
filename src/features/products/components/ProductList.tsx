@@ -39,9 +39,9 @@ export default function ProductList({
           <path d="M8 15s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" strokeLinecap="round" />
         </svg>
         <h3 className="text-primary text-2xl font-semibold">
-          Something went wrong
+          The catalogue is unavailable
         </h3>
-        <p className="text-secondary">We couldn’t load these products.</p>
+        <p className="text-secondary">Check your connection and try loading these products again.</p>
         {onRetry && (
           <button
             type="button"

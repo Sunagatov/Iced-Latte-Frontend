@@ -8,6 +8,7 @@ import {
   refreshAuthenticatedSession,
 } from '@/features/session/public'
 import { useAuthStore } from '@/features/auth/public'
+import { getRetryAfterDelayMs } from '@/shared/api/retryAfter'
 import { api } from '@/shared/api/client'
 import { ROUTES } from '@/shared/config/routes'
 
@@ -27,23 +28,6 @@ const apiClient = api
 // Single-flight mutex: only one refresh can be in-flight at a time.
 // Concurrent 401s await the same promise instead of each triggering a new refresh.
 let refreshPromise: ReturnType<typeof refreshAuthenticatedSession> | null = null
-
-export function getRetryAfterDelayMs(retryAfter?: string): number {
-  const parsedSeconds = retryAfter ? Number(retryAfter) : Number.NaN
-  const parsedDate = retryAfter ? Date.parse(retryAfter) : Number.NaN
-  const secondsUntilDate = Number.isFinite(parsedDate)
-    ? Math.ceil((parsedDate - Date.now()) / 1000)
-    : Number.NaN
-  const retryAfterSeconds = Number.isFinite(parsedSeconds)
-    ? parsedSeconds
-    : secondsUntilDate
-  const safeSeconds =
-    Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-      ? retryAfterSeconds
-      : 5
-
-  return Math.min(safeSeconds, 60) * 1000
-}
 
 export function isRateLimitRetrySafeRequest(
   method?: string,
@@ -110,8 +94,7 @@ const AuthInterceptor = ({ children }: Readonly<AuthInterceptorProps>) => {
       (response) => response,
       async (error: AxiosError) => {
         const originalRequest = error.config as
-          | CustomAxiosRequestConfig
-          | undefined
+          CustomAxiosRequestConfig | undefined
 
         if (!originalRequest) {
           throw error
@@ -132,7 +115,11 @@ const AuthInterceptor = ({ children }: Readonly<AuthInterceptorProps>) => {
           const retryAfter = error.response.headers?.['retry-after']
           const delayMs = getRetryAfterDelayMs(retryAfter)
 
+          // Surface long waits immediately. Do not leave customers watching a spinner.
+          if (delayMs > 5_000 || originalRequest.signal?.aborted) throw error
           await new Promise((resolve) => setTimeout(resolve, delayMs))
+
+          if (originalRequest.signal?.aborted) throw error
 
           return apiClient.request(originalRequest)
         }

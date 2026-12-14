@@ -38,6 +38,31 @@ describe('useFavoriteProductActions', () => {
     })
   })
 
+  it('skips unrelated product renders and updates only the affected card', () => {
+    const { result } = renderHook(() => useFavoriteProductActions(PRODUCT_ID))
+    const before = result.current
+
+    act(() => {
+      useCartStore.setState({
+        itemsIds: [{ productId: 'other', productQuantity: 1 }],
+        pendingProductIds: new Set(['other']),
+      })
+      useFavouritesStore.setState({
+        favouriteIds: [PRODUCT_ID, 'other'],
+        pendingIds: new Set(['other']),
+      })
+    })
+    expect(result.current).toBe(before)
+    act(() => {
+      useCartStore.setState({
+        itemsIds: [{ productId: PRODUCT_ID, productQuantity: 2 }],
+      })
+      useFavouritesStore.setState({ favouriteIds: [] })
+    })
+    expect(result.current.quantity).toBe(2)
+    expect(result.current.isFavourited).toBe(false)
+  })
+
   it('reports cart pending state for the favourite product', () => {
     useCartStore.setState({ pendingProductIds: new Set([PRODUCT_ID]) })
 

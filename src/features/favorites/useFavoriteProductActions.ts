@@ -58,11 +58,11 @@ export function useFavoriteProductActions(
     (state: FavStoreState): FavStoreState['toggleFavourite'] =>
       state.toggleFavourite,
   )
-  const favouriteIds = useFavouritesStore(
-    (state: FavStoreState): string[] => state.favouriteIds,
+  const isFavourited = useFavouritesStore((state) =>
+    state.favouriteIds.includes(productId),
   )
-  const pendingIds = useFavouritesStore(
-    (state: FavStoreState): Set<string> => state.pendingIds,
+  const favouritePending = useFavouritesStore((state) =>
+    state.pendingIds.has(productId),
   )
   const add = useCartStore(
     (state: CartSliceStore): CartSliceStore['add'] => state.add,
@@ -74,12 +74,14 @@ export function useFavoriteProductActions(
     (state: CartSliceStore): CartSliceStore['removeFullProduct'] =>
       state.removeFullProduct,
   )
-  const items = useCartStore(
-    (state: CartSliceStore): CartSliceStore['itemsIds'] => state.itemsIds,
+  // Subscribe each card to its own item, including while a mutation is pending.
+  const quantity = useCartStore(
+    (state) =>
+      state.itemsIds.find((item) => item.productId === productId)
+        ?.productQuantity ?? 0,
   )
-  const pendingProductIds = useCartStore(
-    (state: CartSliceStore): CartSliceStore['pendingProductIds'] =>
-      state.pendingProductIds,
+  const cartPending = useCartStore((state) =>
+    state.pendingProductIds.has(productId),
   )
   const cartInitializing = useCartStore(
     (state) =>
@@ -92,15 +94,12 @@ export function useFavoriteProductActions(
   )
   const sessionStatus = useAuthStore((state) => state.status)
 
-  const quantity =
-    items.find((item) => item.productId === productId)?.productQuantity ?? 0
-  const isFavourited = favouriteIds.includes(productId)
   const isPending =
-    pendingIds.has(productId) ||
+    favouritePending ||
     sessionStatus === 'loading' ||
     (sessionStatus === 'authenticated' && favouritesInitializing)
   const isCartPending =
-    pendingProductIds.has(productId) ||
+    cartPending ||
     sessionStatus === 'loading' ||
     (sessionStatus === 'authenticated' && cartInitializing)
   const authStatus = getClientAuthStatus()
@@ -170,7 +169,8 @@ export function useFavoriteProductActions(
         !account.isCurrent() ||
         state.pendingIds.has(productId) ||
         state.favouriteIds.includes(productId) !== shouldTrackAsAdd
-      ) return
+      )
+        return
       trackGoogleAnalyticsEvent(
         shouldTrackAsAdd ? 'add_to_wishlist' : 'remove_from_wishlist',
         {
