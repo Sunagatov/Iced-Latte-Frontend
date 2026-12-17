@@ -1,27 +1,53 @@
 # Contributing to Iced Latte Frontend
 
-Iced Latte Frontend is built in the open so engineers can practice on a real
-Next.js and React codebase with product flows, API integration, state
-management, UI work, tests, and pull requests.
+## Request permission first
 
-## License & Contribution Terms
+Only **Zufar Sunagatov ([@Sunagatov](https://github.com/Sunagatov))** can authorize a
+contribution and decide whether to merge it. This applies to every change, including
+small fixes, tests, documentation, designs and patches posted in issues.
 
-Iced Latte Frontend is licensed under the Iced Latte Personal Evaluation License
-2026. See [LICENSE](../LICENSE) for details.
+1. Read the [Iced Latte Personal Evaluation License 2026](../LICENSE), especially
+   sections 2, 3, 6 and 7. Check [open issues](https://github.com/Sunagatov/Iced-Latte-Frontend/issues)
+   and [pull requests](https://github.com/Sunagatov/Iced-Latte-Frontend/pulls) for work already in progress.
+2. Email [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com) with your GitHub
+   username, the repository, the issue or proposed change, and how you plan to submit it.
+   Describe the idea without attaching code.
+3. **Wait for the owner's signed written approval** of the task, scope and workflow
+   before starting work for submission. Meet any legal verification he requires.
+   Silence, an issue label or assignment, another maintainer’s comment and passing
+   checks do not count as permission.
+4. Once approved, follow the agreed workflow. For a pull request, branch from
+   `development`, run the checks below and target `development`. Keep the change
+   within the approved scope. Ask again before expanding it. Keep approval emails
+   and signatures private.
 
-This is not an open source license. Personal local evaluation is allowed.
-Public, educational, remote-hosted, commercial, redistributed, sublicensed, or
-derivative use requires prior written permission signed by the author and legally
-verified as required by the author.
+Approval to work on a task does not guarantee acceptance. Only the owner can
+approve a merge. A review or merge grants no additional reuse rights.
 
-By opening a PR, issue patch, code suggestion, documentation change, design,
-test, or other contribution, you assign the contribution rights to the author.
-Contributors do not receive ownership, copyright, trademark, commercial,
-publication, hosting, sublicensing, or redistribution rights.
+## Forks and license terms
 
-The Iced Latte name, logo, domain, visual identity, and other brand assets are
-project brand assets. No permission is granted to use those assets without the
-author's signed written permission.
+This repository is public under a personal evaluation license. It is not licensed
+as open source. Section 2 permits private local inspection, evaluation, learning
+and modifications for those purposes.
+
+[GitHub’s Terms of Service, section D.5](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users)
+allow viewing and forking within GitHub. Section 6 preserves those platform rights
+and applicable law. A GitHub fork does not authorize a contribution. Uses reserved by
+section 3, including external redistribution, remote hosting, commercial use and
+publishing independent derivatives, require prior written permission signed by
+Zufar Sunagatov and legally verified as he requires.
+
+Under section 7, submitting a contribution irrevocably assigns all rights in it,
+including copyright and other intellectual property rights, to Zufar Sunagatov.
+You must have the right to submit the work. You acquire no ownership of the project
+or rights to its branding. Read the full terms before submitting anything.
+If you disagree, do not submit a contribution.
+
+## Reporting problems
+
+You can [report a bug](https://github.com/Sunagatov/Iced-Latte-Frontend/issues/new) or
+[discuss an idea](https://github.com/Sunagatov/Iced-Latte-Frontend/discussions) without submitting a patch.
+For vulnerabilities, follow the [security policy](../SECURITY.md) privately.
 
 ## Ground Rules
 
@@ -80,7 +106,7 @@ Before opening the pull request:
 - Explain what changed and how you tested it.
 - Add screenshots or short screen recordings for UI changes.
 - Keep backend, frontend, and operational changes in separate pull requests
-  unless the maintainers ask otherwise.
+  unless the owner approves a different scope.
 
 ## Branches and PR Titles
 
@@ -111,8 +137,8 @@ For bugs, include:
   [Getting Started Guide](../docs/getting-started.md).
 
 Before opening a bug, search existing issues first and try the latest
-`development` branch if practical. For small obvious fixes, opening a pull
-request directly is fine.
+`development` branch if practical. Describe the problem without attaching a patch.
+Request owner approval separately for any fix.
 
 For larger feature requests, start with a discussion, especially if the change
 affects routing, authentication, session behavior, cart, favorites, checkout,

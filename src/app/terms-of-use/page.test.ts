@@ -50,4 +50,20 @@ maybeDescribe('terms of use source sync', () => {
 
     expect(frontendHeadings).toEqual(backendHeadings)
   })
+
+  it.each(['2. Repository License & Restricted Use', '10. Contributing'])(
+    'keeps the published wording of %s aligned with the backend terms',
+    (title) => {
+      const section = termsSections.find((entry) => entry.title === title)
+      const source = backendTerms.split(`## ${title}\n`)[1].split('\n## ')[0]
+      // The web page groups reference links in the footer.
+      const paragraphs = source
+        .trim()
+        .replace(/\[([^\]]+)\]\(mailto:[^)]+\)/g, '$1')
+        .split(/\n\n+/)
+        .filter((paragraph) => !paragraph.startsWith('See the ['))
+
+      expect(section?.body).toEqual(paragraphs)
+    },
+  )
 })
