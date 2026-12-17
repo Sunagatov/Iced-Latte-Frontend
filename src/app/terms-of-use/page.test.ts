@@ -59,6 +59,7 @@ maybeDescribe('terms of use source sync', () => {
       // The web page groups reference links in the footer.
       const paragraphs = source
         .trim()
+        .replace(/\[([^\]]+)\]\(mailto:[^)]+\)/g, '$1')
         .split(/\n\n+/)
         .filter((paragraph) => !paragraph.startsWith('See the ['))
 
