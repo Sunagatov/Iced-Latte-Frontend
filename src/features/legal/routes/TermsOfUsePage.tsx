@@ -3,7 +3,7 @@ import { EXTERNAL_LINKS } from '@/shared/config/links'
 import { ROUTES } from '@/shared/config/routes'
 
 export const TERMS_EFFECTIVE_DATE = 'May 3, 2026'
-export const TERMS_LAST_UPDATED = 'July 12, 2026'
+export const TERMS_LAST_UPDATED = 'December 17, 2026'
 
 export const termsSections = [
   {
@@ -15,9 +15,9 @@ export const termsSections = [
   {
     title: '2. Repository License & Restricted Use',
     body: [
-      'The repository source code and related repository material are licensed under the Iced Latte Personal Evaluation License 2026 in the repository LICENSE file.',
-      'That license grants only limited personal local evaluation rights. You may inspect the code, clone it, run it locally, and make private local modifications for your own learning and evaluation.',
-      'Commercial use, remote hosting, publication, redistribution, sublicensing, public forks, mirrors, derivative repositories, educational use, public presentation, and any transfer or sharing of the repository material or derivatives require prior written permission signed by the author and legally verified as required by the author.',
+      'The public Iced Latte backend and frontend repositories use the Iced Latte Personal Evaluation License 2026. This is not an open-source license. Section 2 allows private local inspection, evaluation, learning and modifications for those purposes.',
+      'Under section 6, GitHub’s Terms of Service govern viewing and forking on GitHub. Rights under applicable law also remain unaffected. A GitHub fork does not authorize a contribution or grant additional reuse rights.',
+      'Only Zufar Sunagatov can grant permission for uses reserved by section 3. These include commercial use, remote hosting, redistribution, independent public forks and mirrors outside GitHub’s platform rights, sublicensing, teaching and public presentation. Obtain his signed written permission in advance and complete any legal verification he requires.',
     ],
   },
   {
@@ -93,15 +93,8 @@ export const termsSections = [
   {
     title: '10. Contributing',
     body: [
-      'By submitting a pull request, issue patch, code suggestion, documentation change, design, test, or any other contribution to the Iced Latte repositories, you agree that:',
-    ],
-    bullets: [
-      'Your contribution is your original work or you have the right to submit it.',
-      'Contributions are accepted only under the project\'s license terms.',
-      'By submitting a contribution, you irrevocably assign to the author all right, title, and interest in and to the contribution, including all copyright and other intellectual property rights.',
-      'Contributors do not receive ownership, copyright, trademark, commercial, publication, hosting, sublicensing, or redistribution rights.',
-      'You must not submit code, text, images, designs, assets, test data, or other material that you do not have the right to contribute.',
-      'If you do not agree with these contribution terms, do not submit a contribution.',
+      'Only Zufar Sunagatov can authorize contributions to the official repositories and approve merges. Before starting work for submission, email zufar.sunagatov@gmail.com with your GitHub username, the repository, the proposed change and the intended workflow. Wait for his signed written approval. Issue assignments, reviews and automated checks do not grant permission.',
+      'Section 7 of the backend and frontend licenses applies when you submit a contribution, including a patch, pull request, code suggestion, test, design or documentation change. You must have the right to submit the work. On submission, you irrevocably assign all rights in the contribution, including copyright and other intellectual property rights, to Zufar Sunagatov. You receive no ownership of the project or additional rights to reuse it. If you disagree, do not submit a contribution.',
     ],
   },
   {
