@@ -11,6 +11,13 @@ const sentryEnabled =
   process.env.NEXT_PUBLIC_SENTRY_ENABLED === 'true' && dsn != null
 
 if (sentryEnabled) {
+  const sessionRate = parseTelemetrySampleRate(
+    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE,
+  )
+  const errorRate = parseTelemetrySampleRate(
+    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE,
+  )
+
   Sentry.init({
     dsn,
     environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT || 'production',
@@ -19,19 +26,15 @@ if (sentryEnabled) {
     tracesSampleRate: parseTelemetrySampleRate(
       process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
     ),
-    replaysSessionSampleRate: parseTelemetrySampleRate(
-      process.env.NEXT_PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE,
-    ),
-    replaysOnErrorSampleRate: parseTelemetrySampleRate(
-      process.env.NEXT_PUBLIC_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE,
-    ),
-    integrations: [
-      Sentry.replayIntegration({
+    replaysSessionSampleRate: sessionRate,
+    replaysOnErrorSampleRate: errorRate,
+    integrations: sessionRate || errorRate
+      ? [Sentry.replayIntegration({
         maskAllText: true,
         maskAllInputs: true,
         blockAllMedia: true,
-      }),
-    ],
+      })]
+      : [],
     beforeSend: sanitizeSentryEvent,
   })
 }
