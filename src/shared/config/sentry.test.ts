@@ -5,6 +5,31 @@ import {
 } from '@/shared/config/sentry'
 
 describe('Sentry config helpers', () => {
+  it('retains diagnostic context without account or checkout fields', () => {
+    const event = sanitizeSentryEvent({
+      type: undefined,
+      request: {
+        url: 'https://example.org/checkout?token=private#fragment',
+        query_string: 'token=private',
+        data: { password: 'private' },
+        cookies: { session: 'private' },
+        method: 'POST',
+      },
+      user: { id: 'private' },
+      breadcrumbs: [{ message: 'private' }],
+      extra: { metadata: 'private' },
+      tags: { component: 'payment' },
+    })
+
+    expect(JSON.stringify(event)).not.toMatch(/private|fragment/)
+    expect(event.request?.url).toBe('https://example.org/checkout')
+    expect(event.request?.method).toBe('POST')
+    expect(event.tags).toMatchObject({
+      component: 'payment',
+      application: 'iced-latte-frontend',
+    })
+  })
+
   it('parses valid sample rates', () => {
     expect(parseTelemetrySampleRate('0')).toBe(0)
     expect(parseTelemetrySampleRate('0.25')).toBe(0.25)

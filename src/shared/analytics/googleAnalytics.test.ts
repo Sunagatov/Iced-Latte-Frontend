@@ -3,9 +3,15 @@ import {
   buildGoogleAnalyticsItems,
   trackGoogleAnalyticsEvent,
 } from '@/shared/analytics/googleAnalytics'
+import { analyticsChoiceKey } from './googleTag'
+
+jest.mock('@/shared/config/analytics', () => ({
+  GOOGLE_ANALYTICS_MEASUREMENT_ID: 'G-TEST123',
+}))
 
 describe('google analytics helpers', () => {
   afterEach(() => {
+    localStorage.removeItem(analyticsChoiceKey)
     delete (window as Window & { gtag?: unknown }).gtag
   })
 
@@ -34,6 +40,7 @@ describe('google analytics helpers', () => {
   })
 
   it('forwards events to gtag when available', () => {
+    localStorage.setItem(analyticsChoiceKey, 'allow')
     const gtag = jest.fn()
 
     ;(window as Window & { gtag?: typeof gtag }).gtag = gtag
@@ -70,6 +77,7 @@ describe('google analytics helpers', () => {
   })
 
   it('does not throw when gtag itself fails', () => {
+    localStorage.setItem(analyticsChoiceKey, 'allow')
     const gtag = jest.fn(() => {
       throw new Error('blocked')
     })

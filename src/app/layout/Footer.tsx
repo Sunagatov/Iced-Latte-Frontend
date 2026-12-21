@@ -3,6 +3,8 @@ import { ROUTES } from '@/shared/config/routes'
 import { EXTERNAL_LINKS } from '@/shared/config/links'
 import { getCopyrightLabel } from '@/shared/config/copyright'
 import CoffeeSupportLink from './CoffeeSupportLink'
+import AnalyticsPreferences from './AnalyticsPreferences'
+import { GOOGLE_ANALYTICS_MEASUREMENT_ID } from '@/shared/config/analytics'
 
 export default function Footer() {
   const copyrightLabel = getCopyrightLabel()
@@ -189,6 +191,7 @@ export default function Footer() {
           suppressHydrationWarning
         >
           <span className="text-xs text-white/30">{copyrightLabel}</span>
+          {GOOGLE_ANALYTICS_MEASUREMENT_ID && <AnalyticsPreferences />}
           <span className="text-xs text-white/20">
             Built with{' '}
             <svg

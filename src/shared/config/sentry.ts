@@ -28,7 +28,7 @@ export const SENTRY_DATA_COLLECTION = {
   graphQL: { document: false, variables: false },
 }
 
-const SENSITIVE_REQUEST_HEADERS = new Set(['authorization', 'cookie', 'x-oauth-verifier'])
+const DIAGNOSTIC_HEADERS = new Set(['x-request-id', 'x-trace-id', 'content-type'])
 
 export function parseTelemetrySampleRate(value: string | undefined): number {
   if (!value) return 0
@@ -45,15 +45,25 @@ export function cleanSentryDsn(value: string | undefined): string | undefined {
 }
 
 export function sanitizeSentryEvent(event: ErrorEvent): ErrorEvent {
-  const headers = event.request?.headers
+  delete event.user
+  delete event.extra
+  // Console, form and navigation breadcrumbs can contain account or checkout data.
+  delete event.breadcrumbs
+  if (event.request) {
+    const { url, method, headers } = event.request
 
-  if (!headers) return event
-
-  for (const header of Object.keys(headers)) {
-    if (SENSITIVE_REQUEST_HEADERS.has(header.toLowerCase())) {
-      delete headers[header]
+    event.request = {
+      url: url?.split(/[?#]/, 1)[0],
+      method,
+      headers: Object.fromEntries(
+        Object.entries(headers ?? {}).filter(([name]) =>
+          DIAGNOSTIC_HEADERS.has(name.toLowerCase()),
+        ),
+      ),
     }
   }
+
+  event.tags = { ...event.tags, application: 'iced-latte-frontend' }
 
   return event
 }

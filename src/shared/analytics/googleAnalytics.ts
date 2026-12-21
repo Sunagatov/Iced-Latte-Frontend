@@ -1,3 +1,5 @@
+import { getAnalyticsTag } from './googleTag'
+
 type GoogleAnalyticsValue =
   | string
   | number
@@ -76,16 +78,8 @@ export function trackGoogleAnalyticsEvent(
     return
   }
 
-  const gtag = (window as typeof window & {
-    gtag?: (command: 'event', eventName: string, params?: GoogleAnalyticsEventParams) => void
-  }).gtag
-
-  if (typeof gtag !== 'function') {
-    return
-  }
-
   try {
-    gtag('event', eventName, params)
+    getAnalyticsTag()?.('event', eventName, params)
   } catch {
     return
   }

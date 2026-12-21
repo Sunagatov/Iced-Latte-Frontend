@@ -3,7 +3,7 @@ import { EXTERNAL_LINKS } from '@/shared/config/links'
 import { ROUTES } from '@/shared/config/routes'
 
 export const TERMS_EFFECTIVE_DATE = 'May 3, 2026'
-export const TERMS_LAST_UPDATED = 'July 12, 2026'
+export const TERMS_LAST_UPDATED = 'December 18, 2026'
 
 export const termsSections = [
   {
@@ -52,9 +52,10 @@ export const termsSections = [
   {
     title: '6. Privacy & Data',
     bullets: [
-      'We collect only the data necessary to operate the platform: email, name, and authentication tokens.',
+      'We use account details such as your email, name, and authentication tokens to operate the platform.',
       'Passwords are hashed using Argon2 and are never stored in plain text.',
-      'We do not sell, share, or rent your personal data to third parties.',
+      'We do not sell or rent your personal data. We use Sentry to diagnose application errors. Reports can include technical details such as browser information, page paths, and stack traces.',
+      'If you allow analytics cookies, Google Analytics measures page visits and shopping activity, including product views, cart changes, and completed orders. You can change your choice in Analytics settings in the footer.',
       'You may request deletion of your account and associated data by contacting zufar.sunagatov@gmail.com.',
     ],
     calloutTitle: 'No Guarantee of Data Safety',
