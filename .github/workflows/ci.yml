@@ -44,7 +44,26 @@ jobs:
       - name: Test
         run: npm test
 
+      # Dependabot and fork PRs run all application checks without Sonar credentials.
+      # Check the PR author too, since a maintainer can update a bot's branch.
+      - name: Verify SonarCloud access for trusted builds
+        id: sonar-access
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           github.event.pull_request.user.login != 'dependabot[bot]' &&
+           github.actor != 'dependabot[bot]')
+        env:
+          HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+        run: |
+          if [[ "$HAS_SONAR_TOKEN" != "true" ]]; then
+            echo "::error::SONAR_TOKEN is required for SonarCloud analysis on trusted builds."
+            exit 1
+          fi
+
       - name: Install Java for Sonar scanner
+        if: steps.sonar-access.outcome == 'success'
         # Use the verified runner JDK instead of the failing JRE provisioning API.
         # The authenticated analysis itself remains enabled and fail-closed.
         # The native scan action runs on this runner and can use JAVA_HOME.
@@ -58,6 +77,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: steps.sonar-access.outcome == 'success'
         with:
           args: >
             -Dsonar.scanner.skipJreProvisioning=true
