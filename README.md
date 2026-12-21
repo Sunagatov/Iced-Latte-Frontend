@@ -1,15 +1,18 @@
 <div align="center">
   <br>
-  <img src="https://github.com/Sunagatov/Iced-Latte/raw/development/docs/assets/iced-latte-avatar-readme.jpg" alt="Iced Latte Frontend">
+  <img src="public/assets/images/iced-latte-avatar-readme.jpg" alt="Iced Latte Frontend">
   <h1>Iced Latte Frontend</h1>
-  <p><strong>☕ Production-grade Next.js 16 / React 19 frontend for a coffee marketplace.</strong></p>
-  <p>🚀 A real-world learning project with catalog browsing, authentication, cart, checkout, favorites, orders, reviews, responsive UI, client state, and test automation.</p>
+  <p><strong>☕ Next.js and React storefront for the Iced Latte coffee marketplace.</strong></p>
+  <p>Browse coffee, compare reviews and save favourites. Follow the checkout flow from the cart to order history.</p>
   <p>
     <a href="https://iced-latte.uk/">🌐 Live Demo</a> ·
     <a href="docs/getting-started.md">🚀 Getting Started</a> ·
     <a href="https://github.com/Sunagatov/Iced-Latte">🔌 Backend API</a> ·
+    <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/releases/latest">🚀 Releases</a> ·
+    <a href="https://github.com/users/Sunagatov/packages/container/package/iced-latte-frontend">📦 Packages</a> ·
+    <a href="#container-images">🐳 Pull image</a> ·
     <a href=".github/CONTRIBUTING.md">🤝 Contributing</a> ·
-    <a href="https://github.com/Sunagatov/Iced-Latte/blob/development/CHANGELOG.md">Changelog</a> ·
+    <a href="https://github.com/Sunagatov/Iced-Latte/blob/development/CHANGELOG.md">📋 Changelog</a> ·
     <a href="https://t.me/zufarexplained">💬 Community</a>
   </p>
 
@@ -31,6 +34,10 @@
     <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/pulse"><img alt="Commit Activity" src="https://img.shields.io/github/commit-activity/m/Sunagatov/Iced-Latte-Frontend?style=flat-square&logo=github"></a>
   </p>
   <p>
+    <a href="https://github.com/Sunagatov/Iced-Latte-Frontend/releases/latest"><img src="https://img.shields.io/github/v/release/Sunagatov/Iced-Latte-Frontend?style=flat-square&amp;logo=github&amp;label=Release" alt="Latest release"></a>
+    <a href="https://github.com/users/Sunagatov/packages/container/package/iced-latte-frontend"><img src="https://img.shields.io/badge/GHCR-Linux%20AMD64-2563A5?style=flat-square&amp;logo=docker&amp;logoColor=white" alt="Linux AMD64 container packages"></a>
+  </p>
+  <p>
     <a href="https://buymeacoffee.com/lucky_1uck">
       <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
     </a>
@@ -42,7 +49,7 @@
 ## 📸 Preview
 
 <div align="center">
-  <img src="https://github.com/Sunagatov/Iced-Latte/raw/development/docs/assets/iced-latte-preview.png" alt="Iced Latte Frontend" style="max-width: 825px; width: 100%;">
+  <img src="public/assets/images/iced-latte-preview.png" alt="Iced Latte Frontend" style="max-width: 825px; width: 100%;">
   <p><em>Live application interface: <a href="https://iced-latte.uk/">iced-latte.uk</a></em></p>
 </div>
 
@@ -77,13 +84,31 @@ Use the [feature index](https://github.com/Sunagatov/Iced-Latte-Docs#feature-ind
 |---|---|---|---|
 | 🔧 [Backend](https://github.com/Sunagatov/Iced-Latte) | Java 25, Spring Boot 4, PostgreSQL, Redis, MinIO, Stripe, OpenAPI | Backend engineers, Java learners, API contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte?style=flat-square) |
 | 🎨 [Frontend](https://github.com/Sunagatov/Iced-Latte-Frontend) | Next.js, React, TypeScript, TailwindCSS, product UI, frontend tests | Frontend engineers, UI contributors, React learners | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-Frontend?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-Frontend?style=flat-square) |
-| 🧪 [QA](https://github.com/Sunagatov/Iced-Latte-QA) | Python API tests and browser tests | QA engineers, test automation learners, release-quality contributors | ![Stars](https://img.shields.io/github/stars/Sunagatov/Iced-Latte-QA?style=flat-square) ![Forks](https://img.shields.io/github/forks/Sunagatov/Iced-Latte-QA?style=flat-square) |
+| 🧪 [API tests](https://github.com/Sunagatov/Iced-Latte/tree/development/src/test) · [Browser tests](https://github.com/Sunagatov/Iced-Latte-Frontend/tree/development/e2e) | Integration tests and storefront scenarios | Contributors checking customer journeys | [Test plan](https://github.com/Sunagatov/Iced-Latte-Frontend/blob/development/docs/testing/e2e-test-plan.md) |
 
 > ⭐ If this project helps you learn or inspires you, please give it a star — it helps more contributors discover the ecosystem.
 
 ---
 
+<a name="container-images"></a>
+
+## 📦 Linux AMD64 image
+
+The [v2026.12.15 release](https://github.com/Sunagatov/Iced-Latte-Frontend/releases/tag/v2026.12.15) includes an `images.lock.json` file with the exact source revision and image digests.
+
+```sh
+docker pull ghcr.io/sunagatov/iced-latte-frontend:2026.12.15
+```
+
+The browser uses `http://localhost:3000` for the storefront and `http://localhost:8083/api/v1` for the [matching API](https://github.com/Sunagatov/Iced-Latte/releases/tag/v2026.12.15). For other origins, set the public URLs before building the client.
+
+**GitHub Packages** · [iced-latte-frontend](https://github.com/users/Sunagatov/packages/container/package/iced-latte-frontend)
+
+---
+
 ## 🚀 Quick Start
+
+Trace a cart change through the [cart page](src/app/cart/page.tsx), [browser scenarios](e2e/cart.e2e.ts) and [page object](e2e/pages/cart.page.ts). Compare the requests with the [cart API contract](https://github.com/Sunagatov/Iced-Latte/blob/development/src/main/resources/api-specs/cart-openapi.yaml).
 
 > 📖 **New here? Start with the [Getting Started Guide](docs/getting-started.md).**
 >

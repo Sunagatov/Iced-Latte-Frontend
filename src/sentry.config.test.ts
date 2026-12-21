@@ -23,6 +23,17 @@ describe('Sentry 11 initialization', () => {
     jest.resetModules()
   })
 
+  it('keeps session replay unloaded for error-only browser reporting', async () => {
+    const sentry = await import('@sentry/nextjs')
+
+    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_SESSION_SAMPLE_RATE = '0'
+    process.env.NEXT_PUBLIC_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE = '0'
+    await import('./sentry.client.config')
+
+    expect(sentry.init).toHaveBeenCalled()
+    expect(sentry.replayIntegration).not.toHaveBeenCalled()
+  })
+
   it.each([
     './sentry.client.config',
     './sentry.server.config',
