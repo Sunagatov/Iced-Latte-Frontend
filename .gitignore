@@ -64,3 +64,15 @@ yarn-error.log*
 /ops/
 e2e/.auth.json
 e2e/.auth/
+
+# Keep local credentials, exports and private runtime data out of Git.
+.env.prod
+.env.production
+*.ics
+*.logs
+*.jks
+*.pfx
+*.dump
+*.sqlite
+*.sqlite3
+*.db
