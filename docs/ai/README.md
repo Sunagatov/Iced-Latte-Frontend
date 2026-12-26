@@ -11,7 +11,6 @@ Use this file only after reading the root `AGENTS.md`.
 | Sign-in, sign-up, cookies, refresh, OAuth | `docs/AUTH.md` |
 | E2E behavior or Playwright coverage | `docs/testing/e2e-test-plan.md` |
 | Generated API client changes | `orval.config.ts`, `src/shared/api/generated`, sibling backend OpenAPI source |
-| Local configuration and browser diagnostics | [Setup](../getting-started.md) and [browser diagnostics](../../README.md#browser-diagnostics) |
 
 ## Context Rule
 
