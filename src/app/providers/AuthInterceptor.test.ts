@@ -23,6 +23,7 @@ const routerPush = jest.fn()
 type MockApiClient = jest.Mock & {
   request: jest.Mock
   interceptors: {
+    request: { use: jest.Mock; eject: jest.Mock }
     response: {
       use: jest.Mock
       eject: jest.Mock
@@ -41,6 +42,7 @@ jest.mock('@/shared/api/client', () => {
 
   mockedApi.request = jest.fn()
   mockedApi.interceptors = {
+    request: { use: jest.fn().mockReturnValue(6), eject: jest.fn() },
     response: {
       use: jest.fn(),
       eject: jest.fn(),
@@ -310,6 +312,7 @@ describe('AuthInterceptor runtime behavior', () => {
 
     unmount()
 
+    expect(mockedApi.interceptors.request.eject).toHaveBeenCalledWith(6)
     expect(mockedApi.interceptors.response.eject).toHaveBeenCalledWith(7)
   })
 })

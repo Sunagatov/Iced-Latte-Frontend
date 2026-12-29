@@ -1,6 +1,10 @@
 'use client'
 
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import {
+  CanceledError,
+  type AxiosError,
+  type InternalAxiosRequestConfig,
+} from 'axios'
 import { useRouter } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
 import {
@@ -12,6 +16,7 @@ import { api } from '@/shared/api/client'
 import { ROUTES } from '@/shared/config/routes'
 
 interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
+  accountVersion?: number
   isAuthRetry?: boolean
   isRateLimitRetry?: boolean
   skipAuthRetry?: boolean
@@ -22,11 +27,37 @@ interface AuthInterceptorProps {
   children: ReactNode
 }
 
-const apiClient = api
+let pendingRefresh:
+  | {
+      accountVersion: number
+      promise: ReturnType<typeof refreshAuthenticatedSession>
+    }
+  | undefined
 
-// Single-flight mutex: only one refresh can be in-flight at a time.
-// Concurrent 401s await the same promise instead of each triggering a new refresh.
-let refreshPromise: ReturnType<typeof refreshAuthenticatedSession> | null = null
+function refreshOnce(accountVersion: number) {
+  if (pendingRefresh && pendingRefresh.accountVersion === accountVersion) {
+    return pendingRefresh.promise
+  }
+
+  const promise = refreshAuthenticatedSession({ skipAuthRetry: true }).finally(
+    () => {
+      if (pendingRefresh?.promise === promise) pendingRefresh = undefined
+    },
+  )
+
+  pendingRefresh = { accountVersion, promise }
+
+  return promise
+}
+
+function ensureCurrentRequest(request: CustomAxiosRequestConfig) {
+  if (
+    request.signal?.aborted ||
+    request.accountVersion !== useAuthStore.getState().accountVersion
+  ) {
+    throw new CanceledError('Request cancelled or account changed')
+  }
+}
 
 export function getRetryAfterDelayMs(retryAfter?: string): number {
   const parsedSeconds = retryAfter ? Number(retryAfter) : Number.NaN
@@ -61,126 +92,130 @@ export function isRateLimitRetrySafeRequest(
   return typeof idempotencyKey === 'string' && idempotencyKey.length > 0
 }
 
-export function isAuthRefreshExcludedRequest(url?: string): boolean {
-  if (!url) return false
+function normalizeRequestPath(url?: string): string {
+  if (!url) return ''
 
   try {
-    const pathname = /^[a-z][a-z\d+\-.]*:\/\//i.test(url)
+    const path = /^[a-z][a-z\d+\-.]*:\/\//i.test(url)
       ? new URL(url).pathname
-      : url.split('?')[0].split('#')[0]
-    const normalizedPath = pathname
-      .replace(/^\/api\/proxy/, '')
-      .replace(/^\/api\/v1/, '')
+      : url.split(/[?#]/)[0]
 
-    return normalizedPath.startsWith('/auth/')
+    return path
+      .replace(/^\/api\/proxy(?=\/)/, '')
+      .replace(/^\/api\/v1(?=\/)/, '')
   } catch {
-    return false
+    return ''
   }
 }
 
-function normalizeRequestPath(url?: string): string | null {
-  if (!url) return null
-
-  try {
-    return /^[a-z][a-z\d+\-.]*:\/\//i.test(url)
-      ? new URL(url).pathname
-      : url.split('?')[0].split('#')[0]
-  } catch {
-    return null
-  }
+export function isAuthRefreshExcludedRequest(url?: string): boolean {
+  return normalizeRequestPath(url).startsWith('/auth/')
 }
 
 export function isBootstrapRefreshEligibleRequest(url?: string): boolean {
-  const pathname = normalizeRequestPath(url)
+  const path = normalizeRequestPath(url)
 
-  if (!pathname) return false
+  return path === '/users' || path.startsWith('/users/')
+}
 
-  const normalizedPath = pathname
-    .replace(/^\/api\/proxy/, '')
-    .replace(/^\/api\/v1/, '')
+async function retryAfterRateLimit(
+  error: AxiosError,
+  request: CustomAxiosRequestConfig,
+) {
+  if (
+    request.isRateLimitRetry ||
+    request.skipRateLimitRetry ||
+    !isRateLimitRetrySafeRequest(request.method, request.headers)
+  ) {
+    throw error
+  }
 
-  return normalizedPath === '/users' || normalizedPath.startsWith('/users/')
+  request.isRateLimitRetry = true
+  const delayMs = getRetryAfterDelayMs(error.response?.headers['retry-after'])
+
+  await new Promise((resolve) => setTimeout(resolve, delayMs))
+  ensureCurrentRequest(request)
+
+  return api.request(request)
 }
 
 const AuthInterceptor = ({ children }: Readonly<AuthInterceptorProps>) => {
   const router = useRouter()
 
   useEffect(() => {
-    const responseInterceptor = apiClient.interceptors.response.use(
+    const requestInterceptor = api.interceptors.request.use((config) => {
+      const request: CustomAxiosRequestConfig = config
+
+      if (request.isAuthRetry || request.isRateLimitRetry) {
+        ensureCurrentRequest(request)
+      } else {
+        request.accountVersion = useAuthStore.getState().accountVersion
+      }
+
+      return request
+    })
+
+    const responseInterceptor = api.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
-        const originalRequest = error.config as
-          | CustomAxiosRequestConfig
-          | undefined
+        const originalRequest: CustomAxiosRequestConfig | undefined =
+          error.config
+        const status = error.response?.status
 
-        if (!originalRequest) {
-          throw error
-        }
-
-        // 429 Too Many Requests — retry once after Retry-After delay
         if (
-          error.response?.status === 429 &&
-          !originalRequest.isRateLimitRetry &&
-          !originalRequest.skipRateLimitRetry &&
-          !isAuthRefreshExcludedRequest(originalRequest.url) &&
-          isRateLimitRetrySafeRequest(
-            originalRequest.method,
-            originalRequest.headers,
-          )
-        ) {
-          originalRequest.isRateLimitRetry = true
-          const retryAfter = error.response.headers?.['retry-after']
-          const delayMs = getRetryAfterDelayMs(retryAfter)
+          !originalRequest ||
+          (status !== 401 && status !== 429) ||
+          isAuthRefreshExcludedRequest(originalRequest.url)
+        )
+          throw error
 
-          await new Promise((resolve) => setTimeout(resolve, delayMs))
+        ensureCurrentRequest(originalRequest)
+        if (status === 429) return retryAfterRateLimit(error, originalRequest)
 
-          return apiClient.request(originalRequest)
-        }
-
-        const authStatus = useAuthStore.getState().status
+        const {
+          status: authStatus,
+          accountVersion,
+          sessionVersion,
+        } = useAuthStore.getState()
         const shouldRetry =
-          error.response?.status === 401 &&
           !originalRequest.isAuthRetry &&
           !originalRequest.skipAuthRetry &&
-          !isAuthRefreshExcludedRequest(originalRequest.url) &&
           (authStatus === 'authenticated' ||
             (authStatus === 'loading' &&
               isBootstrapRefreshEligibleRequest(originalRequest.url)))
 
-        if (shouldRetry) {
-          try {
-            originalRequest.isAuthRetry = true
+        if (!shouldRetry) throw error
 
-            // Reuse an in-flight refresh instead of starting a new one
-            if (!refreshPromise) {
-              refreshPromise = refreshAuthenticatedSession({
-                skipAuthRetry: true,
-              }).finally(() => {
-                refreshPromise = null
-              })
-            }
+        originalRequest.isAuthRetry = true
+        try {
+          await refreshOnce(accountVersion)
+        } catch (refreshError: unknown) {
+          const status = (refreshError as AxiosError | null)?.response?.status
 
-            await refreshPromise
-
-            return apiClient.request(originalRequest)
-          } catch (refreshError: unknown) {
-            refreshPromise = null
-            const status = (refreshError as AxiosError | null)?.response?.status
-
-            if (status === 401 || status === 403) {
-              await clearClientSession()
-              router.push(ROUTES.signin)
-            }
-            throw refreshError
+          if (
+            (status === 401 || status === 403) &&
+            useAuthStore.getState().sessionVersion === sessionVersion
+          ) {
+            await clearClientSession()
+            router.push(ROUTES.signin)
           }
+          throw refreshError
         }
 
-        throw error
+        // Bootstrap establishes the initial account. Ordinary retries must keep their owner.
+        if (authStatus === 'loading') {
+          originalRequest.accountVersion =
+            useAuthStore.getState().accountVersion
+        }
+        ensureCurrentRequest(originalRequest)
+
+        return api.request(originalRequest)
       },
     )
 
     return () => {
-      apiClient.interceptors.response.eject(responseInterceptor)
+      api.interceptors.request.eject(requestInterceptor)
+      api.interceptors.response.eject(responseInterceptor)
     }
   }, [router])
 

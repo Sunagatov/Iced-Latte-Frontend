@@ -152,8 +152,14 @@ POST /auth/refresh
 Proxy/backend use the refresh token from the HttpOnly cookie
   ↓
 Success: fetch current user + retry original request
-Failure: clear local session and redirect to /signin
+401/403 from refresh: clear the session only if it is still current
+Temporary failure: keep the session and report the error
 ```
+
+Concurrent 401s share one refresh per account. The interceptor records the
+account version on the local Axios configuration. If the account changes while
+a request is pending, its retry is cancelled. This also applies to requests
+waiting for a 429 Retry-After delay. The version never goes into HTTP headers.
 
 During initial bootstrap, the same retry path is also allowed for `/users` requests
 while auth state is still `loading`, so a valid refresh cookie can recover the
