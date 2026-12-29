@@ -15,18 +15,19 @@ const input = () =>
     process.stdin.on('end', () => resolve(JSON.parse(data)))
   })
 
-// Navigation can finish before the authenticated cart snapshot arrives.
-function isCartSnapshot(response) {
+// Navigation can finish before the authenticated collection snapshot arrives.
+function isSnapshot(response, resource) {
   return response.request().method() === 'GET' &&
-    new URL(response.url()).pathname === '/api/proxy/sync/cart'
+    new URL(response.url()).pathname === `/api/proxy/sync/${resource}`
 }
 
-async function navigateWithCart(page, navigate) {
+async function navigateWithSnapshot(page, resource, navigate) {
   const [snapshot] = await Promise.all([
-    page.waitForResponse(isCartSnapshot),
+    page.waitForResponse((response) => isSnapshot(response, resource)),
     navigate(),
   ])
   expect(snapshot.status()).toBe(200)
+  return snapshot
 }
 
 async function checkGuestCatalog(browser, baseURL) {
@@ -235,8 +236,16 @@ async function main() {
         try {
           const openPage = () =>
             page.goto(`${config.url}/${route}`, { waitUntil: 'domcontentloaded' })
-          if (route === 'cart') await navigateWithCart(page, openPage)
-          else await openPage()
+          if (route === 'profile') {
+            await openPage()
+          } else {
+            const snapshot = await navigateWithSnapshot(page, route, openPage)
+            if (route === 'favourites') {
+              const saved = await snapshot.json()
+              expect(saved.userId).toBe(user.id)
+              expect(saved.data.products.map((product) => product.id)).toEqual([A])
+            }
+          }
 
           if (scenario === 'copied-tab') {
             await expect(page.getByTestId('cart-item-qty')).toHaveText('1')
@@ -246,7 +255,7 @@ async function main() {
               page.waitForEvent('popup'),
               context.waitForEvent('response', {
                 predicate: (response) =>
-                  isCartSnapshot(response) && response.frame().page() !== page,
+                  isSnapshot(response, 'cart') && response.frame().page() !== page,
                 timeout: pageTimeout,
               }),
               page.evaluate(() => window.open('/cart', 'sync-real-copy')),
@@ -275,7 +284,7 @@ async function main() {
               copy.getByText('Your cart is empty', { exact: true }),
             ).toBeVisible()
             expect((await read('cart')).data.productsQuantity).toBe(0)
-            await navigateWithCart(page, () =>
+            await navigateWithSnapshot(page, 'cart', () =>
               page.reload({ waitUntil: 'domcontentloaded' }),
             )
             await expect(
@@ -530,7 +539,7 @@ async function main() {
             })
             await expect(review).toBeVisible({ timeout: 12000 })
             await expect(page.getByTestId('cart-item-qty')).toHaveText('98')
-            await navigateWithCart(page, () =>
+            await navigateWithSnapshot(page, 'cart', () =>
               page.reload({ waitUntil: 'domcontentloaded' }),
             )
             await expect(review).toBeVisible({ timeout: 12000 })
