@@ -3,6 +3,7 @@
 import { chromium, expect } from '@playwright/test'
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+const pageTimeout = 12000
 const A = '418499f3-d951-40bf-9414-5cb90ab21ecb'
 const input = () =>
   new Promise((resolve) => {
@@ -15,12 +16,14 @@ const input = () =>
   })
 
 // Navigation can finish before the authenticated cart snapshot arrives.
+function isCartSnapshot(response) {
+  return response.request().method() === 'GET' &&
+    new URL(response.url()).pathname === '/api/proxy/sync/cart'
+}
+
 async function navigateWithCart(page, navigate) {
   const [snapshot] = await Promise.all([
-    page.waitForResponse((response) =>
-      response.request().method() === 'GET' &&
-      new URL(response.url()).pathname === '/api/proxy/sync/cart',
-    ),
+    page.waitForResponse(isCartSnapshot),
     navigate(),
   ])
   expect(snapshot.status()).toBe(200)
@@ -31,7 +34,7 @@ async function checkGuestCatalog(browser, baseURL) {
   const page = await context.newPage()
   const errors = []
   let attempts = 0
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(pageTimeout)
   page.on('pageerror', (error) => errors.push(error.message))
 
   try {
@@ -126,7 +129,7 @@ async function main() {
         ])
         const errors = []
         context.on('page', (page) => {
-          page.setDefaultTimeout(12000)
+          page.setDefaultTimeout(pageTimeout)
           page.on('pageerror', (error) => errors.push(error.message))
         })
         const userResponse = await context.request.get(
@@ -239,9 +242,17 @@ async function main() {
             await expect(page.getByTestId('cart-item-qty')).toHaveText('1')
             await page.getByTestId('cart-plus-btn').click()
             await expect(page.getByTestId('cart-item-qty')).toHaveText('2')
-            const opened = context.waitForEvent('page')
-            await page.evaluate(() => window.open('/cart', 'sync-real-copy'))
-            const copy = await opened
+            const [copy, copiedCart] = await Promise.all([
+              page.waitForEvent('popup'),
+              context.waitForEvent('response', {
+                predicate: (response) =>
+                  isCartSnapshot(response) && response.frame().page() !== page,
+                timeout: pageTimeout,
+              }),
+              page.evaluate(() => window.open('/cart', 'sync-real-copy')),
+            ])
+            expect(copiedCart.frame().page()).toBe(copy)
+            expect(copiedCart.status()).toBe(200)
             await expect(copy.getByTestId('cart-item-qty')).toHaveText('2')
             loseNext = 'cart'
             await page.getByTestId('cart-plus-btn').click()
