@@ -14,6 +14,18 @@ const input = () =>
     process.stdin.on('end', () => resolve(JSON.parse(data)))
   })
 
+// Navigation can finish before the authenticated cart snapshot arrives.
+async function navigateWithCart(page, navigate) {
+  const [snapshot] = await Promise.all([
+    page.waitForResponse((response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/proxy/sync/cart',
+    ),
+    navigate(),
+  ])
+  expect(snapshot.status()).toBe(200)
+}
+
 async function checkGuestCatalog(browser, baseURL) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
@@ -218,18 +230,12 @@ async function main() {
         const route =
           scenario === 'profile' ? 'profile' : scenario === 'favourites' ? 'favourites' : 'cart'
         try {
-          // The first dev navigation can finish before the session and cart hydrate.
-          const [initialCart] = await Promise.all([
-            scenario === 'copied-tab'
-              ? page.waitForResponse((response) =>
-                  response.request().method() === 'GET' &&
-                  new URL(response.url()).pathname === '/api/proxy/sync/cart',
-                )
-              : undefined,
-            page.goto(`${config.url}/${route}`, { waitUntil: 'domcontentloaded' }),
-          ])
+          const openPage = () =>
+            page.goto(`${config.url}/${route}`, { waitUntil: 'domcontentloaded' })
+          if (route === 'cart') await navigateWithCart(page, openPage)
+          else await openPage()
+
           if (scenario === 'copied-tab') {
-            expect(initialCart.status()).toBe(200)
             await expect(page.getByTestId('cart-item-qty')).toHaveText('1')
             await page.getByTestId('cart-plus-btn').click()
             await expect(page.getByTestId('cart-item-qty')).toHaveText('2')
@@ -258,7 +264,9 @@ async function main() {
               copy.getByText('Your cart is empty', { exact: true }),
             ).toBeVisible()
             expect((await read('cart')).data.productsQuantity).toBe(0)
-            await page.reload({ waitUntil: 'domcontentloaded' })
+            await navigateWithCart(page, () =>
+              page.reload({ waitUntil: 'domcontentloaded' }),
+            )
             await expect(
               page.getByText('Your cart is empty', { exact: true }),
             ).toBeVisible()
@@ -511,7 +519,9 @@ async function main() {
             })
             await expect(review).toBeVisible({ timeout: 12000 })
             await expect(page.getByTestId('cart-item-qty')).toHaveText('98')
-            await page.reload({ waitUntil: 'domcontentloaded' })
+            await navigateWithCart(page, () =>
+              page.reload({ waitUntil: 'domcontentloaded' }),
+            )
             await expect(review).toBeVisible({ timeout: 12000 })
             await page.getByTestId('cart-minus-btn').click()
             await expect(page.getByTestId('cart-item-qty')).toHaveText('97')
