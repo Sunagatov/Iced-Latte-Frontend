@@ -1,6 +1,6 @@
 import axios, { CanceledError } from 'axios'
-import type { AuthStatus } from '@/features/auth/public'
-import { useAuthStore } from '@/features/auth/public'
+import { useAuthStore, type AuthStatus } from '@/features/auth/public'
+import { accountIdentity } from '@/features/auth/store'
 import { useCartStore } from '@/features/cart/public'
 import { useFavouritesStore } from '@/features/favorites/public'
 import { useAddressStore } from '@/features/addresses/store'
@@ -11,6 +11,20 @@ import { clearAuthCookies } from '@/shared/auth/cookies'
 import { publishSessionChange } from './sessionEvents'
 import { clearReviewDrafts } from '@/features/reviews/reviewDrafts'
 
+function applyProfileRead(data: UserData, generation: number): UserData {
+  const current = useAuthStore.getState()
+  const resolved =
+    current.userData &&
+    generation !== current.profileGeneration &&
+    accountIdentity(current.userData) === accountIdentity(data)
+      ? current.userData
+      : data
+
+  current.setAuthenticated(resolved)
+
+  return resolved
+}
+
 export async function bootstrapClientSession(): Promise<void> {
   const version = useAuthStore.getState().sessionVersion
   const profile = useAuthStore.getState().profileGeneration
@@ -19,16 +33,7 @@ export async function bootstrapClientSession(): Promise<void> {
     const userData = await getUserData({ skipAuthRetry: true })
 
     if (version !== useAuthStore.getState().sessionVersion) return
-    const current = useAuthStore.getState()
-
-    current.setAuthenticated(
-      profile !== current.profileGeneration &&
-        current.userData?.email === userData.email
-        ? current.userData
-        : userData,
-    )
-
-    return
+    applyProfileRead(userData, profile)
   } catch {
     if (version !== useAuthStore.getState().sessionVersion) return
     try {
@@ -62,16 +67,8 @@ export async function refreshAuthenticatedSession(options?: {
 
   if (version !== useAuthStore.getState().sessionVersion)
     throw new CanceledError('Session changed during refresh')
-  const current = useAuthStore.getState()
-  const resolved =
-    profile !== current.profileGeneration &&
-    current.userData?.email === userData.email
-      ? current.userData
-      : userData
 
-  current.setAuthenticated(resolved)
-
-  return resolved
+  return applyProfileRead(userData, profile)
 }
 
 function isAuthFailure(error: unknown): boolean {

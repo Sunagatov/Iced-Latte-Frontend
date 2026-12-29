@@ -252,6 +252,16 @@ describe('user api', () => {
     expect(mockedApi).not.toHaveBeenCalled()
   })
 
+  it('does not compare profile revisions across account IDs with the same email', async () => {
+    const profile = { ...completeProfileUpdate, email: 'same@example.invalid', address: {} }
+
+    useAuthStore.getState().setAuthenticated({ ...profile, id: 'former', profileRevision: 8 })
+    const replacement = { ...profile, id: 'current', firstName: 'New', profileRevision: 1 }
+
+    mockedApi.mockResolvedValueOnce({ data: replacement })
+    expect(await userApi.getUserData()).toEqual(replacement)
+  })
+
   it('does not let an older profile GET overwrite a completed profile write', async () => {
     const profile = {
       ...completeProfileUpdate,

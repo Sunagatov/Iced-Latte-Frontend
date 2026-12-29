@@ -8,14 +8,16 @@ import Link from 'next/link'
 import { ROUTES } from '@/shared/config/routes'
 import { RiStarLine } from 'react-icons/ri'
 import { useAuthStore } from '@/features/auth/public'
+import { useAccountScopeKey } from '@/features/auth/accountScope'
 
 export default function UserReviews() {
-  const account = useAuthStore((state) => state.userData?.email)
+  const account = useAccountScopeKey()
+  const authenticated = useAuthStore((state) => state.status === 'authenticated' && !!state.userData)
   const {
     data: reviews,
     isLoading,
     error,
-  } = useSWR(account ? ['/users/reviews', account] : null, apiGetUserReviews)
+  } = useSWR(authenticated ? ['/users/reviews', account] : null, apiGetUserReviews)
 
   if (isLoading)
     return (

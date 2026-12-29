@@ -497,6 +497,22 @@ test('favourite retry reconciles the original guest snapshot before removing a w
   expect(useFavouritesStore.getState().favouriteIds).toEqual([B])
 })
 
+test.each(['bootstrap', 'refresh'])('%s accepts a different account even during a profile edit', async (flow) => {
+  const profile = { email: 'same@example.invalid', firstName: 'Test', lastName: 'User', address: {} }
+  const replacement = { ...profile, id: B }
+  const reply = deferred<typeof replacement>()
+
+  useAuthStore.getState().setAuthenticated({ ...profile, id: A })
+  jest.mocked(getUserData).mockReturnValueOnce(reply.promise)
+  const pending = flow === 'bootstrap' ? session.bootstrapClientSession() : session.refreshAuthenticatedSession()
+
+  await settle()
+  useAuthStore.getState().setUserData({ ...profile, id: A, firstName: 'Edited' })
+  reply.resolve(replacement)
+  await pending
+  expect(useAuthStore.getState().userData).toEqual(replacement)
+})
+
 test('late bootstrap cannot start a refresh or change errors after logout', async () => {
   const reply = deferred<never>()
 

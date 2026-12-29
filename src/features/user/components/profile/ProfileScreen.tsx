@@ -6,6 +6,7 @@ import { ROUTES } from '@/shared/config/routes'
 import { AddressManager } from '@/features/addresses/public'
 import { useAddressStore } from '@/features/addresses/store'
 import { useAuthStore, useLogout, type AuthStore } from '@/features/auth/public'
+import { useAccountScopeKey } from '@/features/auth/accountScope'
 import { useFavouritesStore } from '@/features/favorites/public'
 import type { UserData } from '@/features/user/public'
 import Loader from '@/shared/ui/Loader'
@@ -22,6 +23,13 @@ import { buildProfileSummary } from './profileSummary'
 import { useProfileOrderCount } from './useProfileOrderCount'
 
 export default function ProfileScreen() {
+  const account = useAccountScopeKey()
+
+  // A replacement account must not inherit an open editor or address selection.
+  return <ProfileContent key={account} />
+}
+
+function ProfileContent() {
   const router = useRouter()
   const [activeSection, setActiveSection] = useState<ProfileSection>('overview')
   const [isEditing, setIsEditing] = useState(false)

@@ -225,7 +225,8 @@ it('recovers a saved review after its submission response is lost', async () => 
   expect(add).toHaveBeenCalledTimes(1)
 })
 
-it('does not reuse another account\'s My Reviews cache', async () => {
+it.each(['a@example.test', 'b@example.test'])('does not reuse another account\'s My Reviews cache for %s', async (email) => {
+  useAuthStore.setState({ userData: { ...useAuthStore.getState().userData!, id: 'first' } })
   const get = jest.mocked(apiGetUserReviews)
 
   get
@@ -242,7 +243,8 @@ it('does not reuse another account\'s My Reviews cache', async () => {
       userData: {
         firstName: 'B',
         lastName: 'User',
-        email: 'b@example.test',
+        email,
+        id: 'second',
         address: {},
       },
     }),

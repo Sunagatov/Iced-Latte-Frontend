@@ -1,5 +1,5 @@
 import type { UserData } from './types'
-import { useAuthStore } from '@/features/auth/store'
+import { accountIdentity, useAuthStore } from '@/features/auth/store'
 import { captureAccountScope } from '@/features/auth/accountScope'
 import { executeCommand } from '@/features/session/syncCommands'
 import { acceptSnapshot, onSnapshot } from '@/features/session/resourceState'
@@ -50,7 +50,8 @@ export const getUserData = async (
 
   if (
     scope.isCurrent() &&
-    current.userData?.email === data.email &&
+    current.userData &&
+    accountIdentity(current.userData) === accountIdentity(data) &&
     (generation !== current.profileGeneration ||
       (current.userData?.profileRevision ?? 0) > (data.profileRevision ?? 0))
   )
