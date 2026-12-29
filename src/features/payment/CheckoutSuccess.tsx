@@ -12,17 +12,11 @@ import {
   trackGoogleAnalyticsEvent,
 } from '@/shared/analytics/googleAnalytics'
 import { ROUTES } from '@/shared/config/routes'
+import { receiptMessages, receiptStatus, type ConfirmationStatus } from './checkoutReceipt'
 
 const MAX_RETRIES = 5
 const POLL_INTERVAL_MS = 2000
-const FAILED_ORDER_STATUSES = new Set(['PAYMENT_FAILED', 'PAYMENT_EXPIRED'])
-const FAILED_PAYMENT_STATUSES = new Set([
-  'FAILED', 'EXPIRED', 'REFUNDED', 'RECONCILIATION_FAILED',
-])
-const FULFILLED_ORDER_STATUSES = new Set(['SHIPPED', 'DELIVERED', 'DELIVERY', 'FINISHED'])
 const PAID_ORDER_STATUSES = new Set(['PAID', 'SHIPPED', 'DELIVERED'])
-
-type ConfirmationStatus = 'loading' | 'paid' | 'pending' | 'failed' | 'error'
 
 export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
   const accountKey = useAccountScopeKey()
@@ -52,38 +46,9 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
 
         if (!current()) return
         if (result.orderId !== orderId) throw new Error('Unexpected checkout receipt')
-        if (FAILED_ORDER_STATUSES.has(result.orderStatus) ||
-          (result.paymentStatus && FAILED_PAYMENT_STATUSES.has(result.paymentStatus))) {
-          show('failed')
+        const status = receiptStatus(result)
 
-          return
-        }
-        if (result.orderStatus === 'PAID' ||
-          (result.paymentStatus === 'PAID' && FULFILLED_ORDER_STATUSES.has(result.orderStatus))) {
-          show('paid')
-          // The server decides which items remain. An old receipt must never
-          // clear a live cart that may already contain a different purchase.
-          void hydrateCart().catch(() => {})
-          if (trackedReceipt.current === confirmationKey) return
-          try {
-            const order = await fetchOrder(orderId, controller.signal)
-
-            if (!current() || order.id !== orderId || !PAID_ORDER_STATUSES.has(order.status)) return
-            trackedReceipt.current = confirmationKey
-            trackGoogleAnalyticsEvent('purchase', {
-              currency: 'USD', transaction_id: order.id, value: order.itemsTotalPrice,
-              items: order.items.map(item => buildGoogleAnalyticsItem({
-                id: item.productId, name: item.productName,
-                price: item.productPrice, quantity: item.productsQuantity,
-              })),
-            })
-          } catch {
-            // Missing analytics data does not negate confirmed payment.
-          }
-
-          return
-        }
-        if (result.orderStatus === 'PENDING_PAYMENT' && retries < MAX_RETRIES) {
+        if (status === 'pending' && result.orderStatus === 'PENDING_PAYMENT' && retries < MAX_RETRIES) {
           timer = setTimeout(() => {
             retries += 1
             void poll()
@@ -91,7 +56,29 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
 
           return
         }
-        show('pending')
+
+        show(status)
+        if (status !== 'paid') return
+
+        // The server decides which items remain. An old receipt must never
+        // clear a live cart that may already contain a different purchase.
+        void hydrateCart().catch(() => {})
+        if (trackedReceipt.current === confirmationKey) return
+        try {
+          const order = await fetchOrder(orderId, controller.signal)
+
+          if (!current() || order.id !== orderId || !PAID_ORDER_STATUSES.has(order.status)) return
+          trackedReceipt.current = confirmationKey
+          trackGoogleAnalyticsEvent('purchase', {
+            currency: 'USD', transaction_id: order.id, value: order.itemsTotalPrice,
+            items: order.items.map(item => buildGoogleAnalyticsItem({
+              id: item.productId, name: item.productName,
+              price: item.productPrice, quantity: item.productsQuantity,
+            })),
+          })
+        } catch {
+          // Missing analytics data does not negate confirmed payment.
+        }
       } catch {
         show('error')
       }
@@ -138,50 +125,14 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
     )
   }
 
-  if (status === 'error') {
-    return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
-        <div className="text-4xl">⚠️</div>
-        <h1 className="text-xl font-bold">Something went wrong</h1>
-        <p className="text-gray-600">
-          We couldn&apos;t confirm your payment status. Please check your orders.
-        </p>
-        <Link
-          href={ROUTES.orders}
-          className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"
-        >
-          View your orders
-        </Link>
-      </div>
-    )
-  }
+  const { title, detail } = receiptMessages[status]
 
-  if (status === 'failed') {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <h1 className="text-xl font-bold">Payment could not be completed</h1>
-        <p className="mt-2 text-gray-600">
-          The payment failed or expired. Please check your orders before trying
-          again.
-        </p>
-        <Link
-          href={ROUTES.orders}
-          className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"
-        >
-          View your orders
-        </Link>
-      </div>
-    )
-  }
-
-  // status === 'pending'
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
-      <div className="text-4xl">⏳</div>
-      <h1 className="text-xl font-bold">Payment not yet confirmed</h1>
-      <p className="text-gray-600">
-        Your payment is still being processed. Check back in a moment.
-      </p>
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
+      {status === 'pending' && <div className="text-4xl" aria-hidden="true">⏳</div>}
+      {status === 'error' && <div className="text-4xl" aria-hidden="true">⚠️</div>}
+      <h1 className="text-xl font-bold">{title}</h1>
+      <p className="text-gray-600">{detail}</p>
       <Link
         href={ROUTES.orders}
         className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"

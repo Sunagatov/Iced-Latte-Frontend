@@ -68,10 +68,22 @@ test('a paid shipment is still confirmed using its paid order snapshot', async (
   await screen.findByText('Payment confirmed!')
 })
 
-test('a terminal payment failure takes precedence over an inconsistent paid order status', async () => {
-  jest.mocked(getCheckoutStatus).mockResolvedValue({ orderId: 'paid-order', orderStatus: 'PAID', paymentStatus: 'RECONCILIATION_FAILED' })
+test.each([
+  ['PAID', 'RECONCILIATION_FAILED', 'Payment needs review'],
+  ['PAID', 'AWAITING_ASYNC_CONFIRMATION', 'Payment needs review'],
+  ['PENDING_PAYMENT', 'RECONCILIATION_FAILED', 'Payment needs review'],
+  ['CANCELLED', 'PAID', 'Order cancelled'],
+  ['REFUND_REQUESTED', 'PAID', 'Refund requested'],
+  ['REFUNDED', 'REFUNDED', 'Payment refunded'],
+  ['PAID', 'REFUNDED', 'Payment refunded'],
+] as const)('receipt for %s and %s shows %s without purchase effects', async (orderStatus, paymentStatus, heading) => {
+  jest.mocked(getCheckoutStatus).mockResolvedValue({ orderId: 'paid-order', orderStatus, paymentStatus })
   render(<CheckoutSuccess orderId="paid-order" />)
-  await screen.findByText('Payment could not be completed')
+  await screen.findByRole('heading', { name: heading })
+  expect(screen.getByRole('link', { name: 'View your orders' })).toHaveAttribute('href', '/orders')
+  expect(screen.queryByText(/payment failed or expired|still being processed/i)).not.toBeInTheDocument()
+  expect(getCheckoutStatus).toHaveBeenCalledTimes(1)
+  expect(fetchOrder).not.toHaveBeenCalled()
   expect(hydrate).not.toHaveBeenCalled()
   expect(trackGoogleAnalyticsEvent).not.toHaveBeenCalled()
 })
