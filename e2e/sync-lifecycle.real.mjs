@@ -215,12 +215,21 @@ async function main() {
             { A },
           )
         const page = await context.newPage()
-        await page.goto(
-          `${config.url}/${scenario === 'profile' ? 'profile' : scenario === 'favourites' ? 'favourites' : 'cart'}`,
-          { waitUntil: 'domcontentloaded' },
-        )
+        const route =
+          scenario === 'profile' ? 'profile' : scenario === 'favourites' ? 'favourites' : 'cart'
         try {
+          // The first dev navigation can finish before the session and cart hydrate.
+          const [initialCart] = await Promise.all([
+            scenario === 'copied-tab'
+              ? page.waitForResponse((response) =>
+                  response.request().method() === 'GET' &&
+                  new URL(response.url()).pathname === '/api/proxy/sync/cart',
+                )
+              : undefined,
+            page.goto(`${config.url}/${route}`, { waitUntil: 'domcontentloaded' }),
+          ])
           if (scenario === 'copied-tab') {
+            expect(initialCart.status()).toBe(200)
             await expect(page.getByTestId('cart-item-qty')).toHaveText('1')
             await page.getByTestId('cart-plus-btn').click()
             await expect(page.getByTestId('cart-item-qty')).toHaveText('2')
@@ -258,7 +267,7 @@ async function main() {
             await page.goto(config.url, { waitUntil: 'domcontentloaded' })
             // The dev server compiles the catalogue before the first client fetch.
             await expect(page.getByTestId('product-card').first()).toBeVisible({ timeout: 12000 })
-            const absentSearch = `No match cafР“В© ${crypto.randomUUID()}`
+            const absentSearch = `No match café ${crypto.randomUUID()}`
             const search = page.getByRole('textbox', { name: 'Search products' })
             await search.fill(absentSearch)
             await search.press('Enter')
