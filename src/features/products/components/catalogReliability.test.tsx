@@ -89,3 +89,21 @@ describe('catalog recovery', () => {
     expect(useProductFiltersStore.getState().searchQuery).toBe('Espresso')
   })
 })
+
+it('does not request suggestions after a search has been submitted', async () => {
+  jest.useFakeTimers()
+  try {
+    useProductFiltersStore.getState().resetFilters()
+    jest.mocked(getAllProducts).mockClear()
+    const { result } = renderHook(() => useSearchBar())
+
+    act(() =>
+      result.current.handleChange({ target: { value: 'Espresso' } } as never),
+    )
+    act(() => result.current.runSearch('Espresso'))
+    await act(() => jest.runAllTimersAsync())
+    expect(getAllProducts).not.toHaveBeenCalled()
+  } finally {
+    jest.useRealTimers()
+  }
+})

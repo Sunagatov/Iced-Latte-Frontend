@@ -6,19 +6,13 @@ import type {
   KeyboardEvent,
   MouseEvent as ReactMouseEvent,
 } from 'react'
-import { useDebounceValue } from 'usehooks-ts'
-import { getAllProducts } from '@/features/products/api'
-import { SEARCH_DEBOUNCE_MS } from '@/shared/config/constants'
-import { buildAutocompleteProductsPath } from '@/features/products/catalogQuery'
 import { useProductFiltersStore } from '@/features/products/store'
-import type { IProduct, IProductsList } from '@/features/products/types'
 import {
   deleteRecentSearch,
   getRecentSearches,
   saveRecentSearch,
 } from '@/features/products/utils/productSearchHistory'
-
-const AUTOCOMPLETE_SIZE = 6
+import { useProductSuggestions } from './useProductSuggestions'
 
 type UseSearchBarOptions = {
   onBlur?: () => void
@@ -28,13 +22,6 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   const searchQuery = useProductFiltersStore((state) => state.searchQuery)
   const setFilters = useProductFiltersStore((state) => state.setFilters)
   const [inputValue, setInputValue] = useState(searchQuery)
-  const [debouncedInput] = useDebounceValue(inputValue, SEARCH_DEBOUNCE_MS)
-  const [suggestionResult, setSuggestionResult] = useState<{
-    query: string
-    products: IProduct[]
-  }>({ query: '', products: [] })
-  const suggestions =
-    suggestionResult.query === inputValue.trim() ? suggestionResult.products : []
   const [recent, setRecent] = useState<string[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
@@ -42,38 +29,7 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    const query = debouncedInput.trim()
-
-    if (!query) {
-      setSuggestionResult({ query, products: [] })
-
-      return
-    }
-
-    let cancelled = false
-
-    void getAllProducts(
-      buildAutocompleteProductsPath(query, AUTOCOMPLETE_SIZE),
-    )
-      .then((data: IProductsList): void => {
-        if (!cancelled) {
-          setSuggestionResult({
-            query,
-            products: Array.isArray(data.products) ? data.products : [],
-          })
-        }
-      })
-      .catch((): void => {
-        if (!cancelled) {
-          setSuggestionResult({ query, products: [] })
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [debouncedInput])
+  const suggestions = useProductSuggestions(isOpen ? inputValue : '')
 
   useEffect(() => {
     setInputValue(searchQuery)
@@ -146,9 +102,7 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
     setActiveIdx(-1)
   }
 
-  const handleKeyDown = (
-    event: KeyboardEvent<HTMLInputElement>,
-  ): void => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     const items = inputValue.trim() ? suggestions : recent
 
     if (event.key === 'ArrowDown') {
@@ -193,18 +147,16 @@ export function useSearchBar({ onBlur }: UseSearchBarOptions = {}) {
   }
 
   const handleClear = (): void => {
+    setActiveIdx(-1)
     setInputValue('')
     setFilters({ searchQuery: '' })
-    setSuggestionResult({ query: '', products: [] })
     setIsOpen(false)
     inputRef.current?.focus()
   }
 
-  const deleteRecentQuery = (
-    event: ReactMouseEvent,
-    query: string,
-  ): void => {
+  const deleteRecentQuery = (event: ReactMouseEvent, query: string): void => {
     event.stopPropagation()
+    setActiveIdx(-1)
     deleteRecentSearch(query)
     setRecent(getRecentSearches())
   }

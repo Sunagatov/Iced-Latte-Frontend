@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { MAX_SEARCH_LENGTH } from '@/features/products/utils/productSearchHistory'
 import { highlightSearchMatch } from '@/features/products/utils/highlightSearchMatch'
 import SearchBarDropdown from './SearchBarDropdown'
 import { useSearchBar } from './useSearchBar'
@@ -35,9 +35,6 @@ export default function SearchBar({
     suggestions,
   } = useSearchBar({ onBlur })
 
-  const highlightMatch = (text: string, query: string): ReactNode =>
-    highlightSearchMatch(text, query)
-
   return (
     <div ref={containerRef} className="relative w-full max-w-xl">
       <div
@@ -64,6 +61,7 @@ export default function SearchBar({
           ref={inputRef}
           type="text"
           value={inputValue}
+          maxLength={MAX_SEARCH_LENGTH}
           onBlur={handleBlur}
           onChange={handleChange}
           onFocus={handleFocus}
@@ -99,7 +97,7 @@ export default function SearchBar({
         <SearchBarDropdown
           activeIdx={activeIdx}
           deleteRecentQuery={deleteRecentQuery}
-          highlightMatch={highlightMatch}
+          highlightMatch={highlightSearchMatch}
           inputValue={inputValue}
           recent={recent}
           runSearch={runSearch}
