@@ -6,6 +6,7 @@ import { useAuthStore } from '@/features/auth/public'
 import { accountIdentity } from '@/features/auth/store'
 import { startResourceUpdates } from './resourceUpdates'
 import { sessionChangeType } from './sessionEvents'
+import { clearCheckoutAttempt } from '@/features/checkout/checkoutAttempt'
 import { clearReviewDrafts } from '@/features/reviews/reviewDrafts'
 import {
   bootstrapClientSession,
@@ -56,6 +57,7 @@ export function useSessionBootstrap(): void {
         if (oldAccount !== newAccount) {
           // Keep genuine guest choices on sign-in, but never carry account data
           // into a different account. Reset also invalidates in-flight responses.
+          if (oldAccount !== null) clearCheckoutAttempt()
           resetSessionStores(oldAccount === null && newAccount !== null)
         }
       }),

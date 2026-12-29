@@ -1,4 +1,4 @@
-import axios, { AxiosError } from 'axios'
+import axios from 'axios'
 import { ErrorResponse } from '@/shared/types/ErrorResponse'
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -55,7 +55,11 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.'
 
-function errorTypeSlug(type: string): string {
+export function problemSlug(error: unknown): string | undefined {
+  if (!axios.isAxiosError<ErrorResponse>(error)) return undefined
+  const type = error.response?.data?.type
+
+  if (typeof type !== 'string' || !type) return undefined
   try {
     const pathname = new URL(type).pathname
 
@@ -72,9 +76,7 @@ export function getUserMessage(error: unknown): string {
   if (!axios.isAxiosError(error) || !error.response) {
     return 'Network error. Please check your connection.'
   }
-  const data = (error as AxiosError<ErrorResponse>).response?.data
-
-  const typeSlug = data?.type ? errorTypeSlug(data.type) : undefined
+  const typeSlug = problemSlug(error)
 
   if (typeSlug && ERROR_MESSAGES[typeSlug]) {
     return ERROR_MESSAGES[typeSlug]

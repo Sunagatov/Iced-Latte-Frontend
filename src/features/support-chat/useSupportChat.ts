@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import type { TurnstileInstance } from '@marsidev/react-turnstile'
-import axios, { type AxiosError } from 'axios'
 import { useAuthStore } from '@/features/auth/public'
 import {
   createSupportChatMessage,
@@ -25,8 +24,7 @@ import {
 } from '@/features/support-chat/config'
 import { subscribeToSupportChatMessages } from '@/features/support-chat/realtime'
 import { ROUTES } from '@/shared/config/routes'
-import { getUserMessage } from '@/shared/utils/errorMessages'
-import type { ErrorResponse } from '@/shared/types/ErrorResponse'
+import { getUserMessage, problemSlug } from '@/shared/utils/errorMessages'
 
 type SupportChatLoadState = 'idle' | 'loading' | 'ready' | 'unavailable'
 
@@ -83,23 +81,6 @@ function needsFirstMessageTurnstile(
     (message) =>
       message.senderType === SupportChatMessageDtoSenderType.CUSTOMER,
   )
-}
-
-function problemSlug(error: unknown): string | undefined {
-  if (!axios.isAxiosError(error) || !error.response) return undefined
-
-  const data = (error as AxiosError<ErrorResponse>).response?.data
-  const type = data?.type
-
-  if (!type) return undefined
-
-  try {
-    const pathname = new URL(type).pathname
-
-    return pathname.split('/').filter(Boolean).at(-1)
-  } catch {
-    return type.split('/').filter(Boolean).at(-1)
-  }
 }
 
 function requiresTurnstileRetry(error: unknown): boolean {

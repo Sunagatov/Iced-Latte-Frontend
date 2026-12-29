@@ -121,6 +121,22 @@ by ID so a refresh that already saw the new address does not duplicate it.
 Orders and profile counts hide old-account data immediately. These resources
 are not covered by the cart/favourites/profile command API.
 
+## Checkout recovery
+
+Checkout uses its own HTTP idempotency key. A timeout can follow a committed
+order. The form keeps one pending key and a digest of the stable account ID,
+trimmed checkout payload and sorted cart lines in [session storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage).
+This record contains no contact, address or verification fields. A digest is a
+matching aid, never authorization. The server still checks ownership.
+
+Reloading does not submit a request. Submitting the same intent in that tab
+can resume the attempt. A renewed or rejected Turnstile token leaves the key
+intact. A changed intent replaces it. A successful redirect, explicit checkout
+rejection or change away from the account clears the pending record. Without
+storage, Web Crypto or a stable ID, recovery lasts only while the form is mounted.
+Independent tabs can start separate attempts. Check order history after a
+conflict or an uncertain outcome before starting another order.
+
 ## Verification and release
 
 `syncCommands.test.ts` covers command outcomes, durability, retries, concurrent

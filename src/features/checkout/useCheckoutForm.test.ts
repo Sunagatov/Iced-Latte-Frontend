@@ -1,4 +1,5 @@
-import { renderHook, act } from '@testing-library/react'
+import { webcrypto } from 'node:crypto'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import { AxiosError } from 'axios'
 import type * as React from 'react'
 import { useCheckoutForm } from '@/features/checkout/useCheckoutForm'
@@ -39,7 +40,12 @@ function renderManualCheckout() {
 }
 
 describe('useCheckoutForm', () => {
+  beforeAll(() => {
+    Object.defineProperty(crypto, 'subtle', { configurable: true, value: webcrypto.subtle })
+  })
+
   beforeEach(() => {
+    sessionStorage.clear()
     jest.clearAllMocks()
     useAddressStore.getState().reset()
     mockCheckoutTurnstileEnabled = false
@@ -151,6 +157,7 @@ describe('useCheckoutForm', () => {
     let pending!: Promise<void>
 
     act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
+    await waitFor(() => expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1))
     act(() => useAuthStore.getState().setAuthenticated({
       ...useAuthStore.getState().userData!, id: 'u2', email: 'new@example.invalid',
     }))
@@ -167,9 +174,11 @@ describe('useCheckoutForm', () => {
     let current!: Promise<void>
 
     act(() => { old = result.current.handleSubmit(mockSubmitEvent()) })
+    await waitFor(() => expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1))
     act(() => useAuthStore.getState().setAuthenticated({ ...useAuthStore.getState().userData!, id: 'new-account' }))
     act(() => result.current.setAddressMode('new'))
     act(() => { current = result.current.handleSubmit(mockSubmitEvent()) })
+    await waitFor(() => expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2))
     expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2)
     const response = { orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' }
 
@@ -191,6 +200,7 @@ describe('useCheckoutForm', () => {
     let pending!: Promise<void>
 
     act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
+    await waitFor(() => expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1))
     unmount()
     await act(async () => { complete({ orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' }); await pending })
     expect(mockedRedirectToHostedCheckout).not.toHaveBeenCalled()
@@ -379,7 +389,7 @@ describe('useCheckoutForm', () => {
       await result.current.handleSubmit(mockSubmitEvent())
     })
 
-    expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1))
 
     await act(async () => {
       resolveCheckout({
@@ -404,6 +414,83 @@ describe('useCheckoutForm', () => {
     })
 
     expect(useCartStore.getState().count).toBe(1)
+  })
+
+  it('recovers a lost response across reload without storing delivery details or verification tokens', async () => {
+    mockCheckoutTurnstileEnabled = true
+    useAuthStore.setState({ accountVersion: 7 })
+    mockedPaymentApi.createCheckout.mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue({
+      orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test',
+    })
+    const first = renderManualCheckout()
+
+    act(() => first.result.current.handleTurnstileVerify('test-challenge'))
+    await act(async () => first.result.current.handleSubmit(mockSubmitEvent()))
+    const key = mockedPaymentApi.createCheckout.mock.calls[0][1]
+
+    expect(JSON.stringify(sessionStorage)).toContain(key)
+    expect(JSON.stringify(sessionStorage)).not.toMatch(/London|123 Main St|test-challenge|Test|example.com|SW1A/)
+    first.unmount()
+    useAuthStore.setState({ accountVersion: 0 })
+    const second = renderManualCheckout()
+
+    expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1)
+    act(() => second.result.current.handleTurnstileVerify('renewed'))
+    await act(async () => second.result.current.handleSubmit(mockSubmitEvent()))
+    expect(mockedPaymentApi.createCheckout.mock.calls[1][1]).toBe(key)
+    expect(JSON.stringify(sessionStorage)).not.toContain(key)
+  })
+
+  it('does not send a request when the session changes before the intent is ready', async () => {
+    const { result } = renderManualCheckout()
+
+    await act(async () => {
+      const preparing = result.current.handleSubmit(mockSubmitEvent())
+
+      useAuthStore.getState().setAnonymous()
+      await preparing
+    })
+    expect(mockedPaymentApi.createCheckout).not.toHaveBeenCalled()
+    expect(sessionStorage).toHaveLength(0)
+  })
+
+  it('keeps the original key if verification fails on a retry after an uncertain write', async () => {
+    mockCheckoutTurnstileEnabled = true
+    mockedPaymentApi.createCheckout.mockRejectedValueOnce(new Error('Lost response'))
+      .mockRejectedValueOnce(new AxiosError('Verification failed', undefined, undefined, undefined, {
+        status: 400, data: { type: 'https://iced-latte.local/problems/turnstile-failed' },
+      } as never))
+      .mockResolvedValueOnce({ orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' })
+    const { result } = renderManualCheckout()
+
+    for (const token of ['first', 'expired', 'fresh']) {
+      act(() => result.current.handleTurnstileVerify(token))
+      await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+    }
+    const calls = mockedPaymentApi.createCheckout.mock.calls
+
+    expect(calls).toHaveLength(3)
+    expect(new Set(calls.map(([, key]) => key)).size).toBe(1)
+  })
+
+  it('retains the in-memory retry key when session storage is unavailable', async () => {
+    const blocked = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage disabled', 'SecurityError')
+    })
+
+    try {
+      mockedPaymentApi.createCheckout.mockRejectedValue(new Error('Lost response'))
+      const { result } = renderManualCheckout()
+
+      await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+      await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+      const calls = mockedPaymentApi.createCheckout.mock.calls
+
+      expect(calls).toHaveLength(2)
+      expect(calls[1][1]).toBe(calls[0][1])
+    } finally {
+      blocked.mockRestore()
+    }
   })
 
   it.each(['network', 'server', 'conflict'])('reuses the checkout key after an uncertain %s failure', async (failure) => {

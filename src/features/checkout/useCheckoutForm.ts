@@ -9,9 +9,8 @@ import {
 } from 'react'
 import { useAuthStore } from '@/features/auth/public'
 import { captureAccountScope, useAccountScopeKey } from '@/features/auth/accountScope'
-import axios from 'axios'
 import { useAddressStore } from '@/features/addresses/store'
-import { useCartStore } from '@/features/cart/public'
+import { useCartStore, type ICartItem } from '@/features/cart/public'
 import {
   buildGoogleAnalyticsItems,
   trackGoogleAnalyticsEvent,
@@ -28,6 +27,7 @@ import type {
   CheckoutAddressMode,
   CheckoutFormValues,
 } from '@/features/checkout/checkoutTypes'
+import { checkoutDigest, clearCheckoutAttempt, isCheckoutRejected, reserveCheckoutKey } from './checkoutAttempt'
 import { redirectToHostedCheckout } from '@/features/checkout/redirect'
 import type { TurnstileInstance } from '@marsidev/react-turnstile'
 
@@ -70,6 +70,38 @@ function hasRequiredCheckoutFields(
   return Boolean(
     hasRecipient && form.country && form.city && form.line && form.postcode,
   )
+}
+
+function checkoutPayload(form: CheckoutFormValues, selectedAddress: DeliveryAddress | null) {
+  const { country, city, line, postcode } = form
+
+  return {
+    recipientName: form.recipientName,
+    recipientSurname: form.recipientSurname,
+    recipientPhone: form.recipientPhone || undefined,
+    ...(selectedAddress
+      ? { deliveryAddressId: selectedAddress.id }
+      : { address: { country, city, line, postcode } }),
+  }
+}
+
+// The challenge token can change without changing the customer's order.
+async function identifyCheckout(
+  account: string | undefined,
+  payload: ReturnType<typeof checkoutPayload>,
+  items: ICartItem[],
+) {
+  const fingerprint = JSON.stringify({
+    account,
+    payload,
+    items: items.map((item) => ({
+      id: item.productInfo.id,
+      quantity: item.productQuantity,
+      price: item.productInfo.price,
+    })).sort((a, b) => a.id.localeCompare(b.id)),
+  })
+
+  return { fingerprint, digest: account ? await checkoutDigest(fingerprint) : null }
 }
 
 function getCheckoutPreflightError(
@@ -154,6 +186,18 @@ export function useCheckoutForm() {
         setForm((previous) => ({ ...previous, [field]: event.target.value }))
       }
 
+  function handleCheckoutFailure(reason: unknown) {
+    const pending = checkoutAttemptRef.current
+
+    if (pending && isCheckoutRejected(reason)) {
+      clearCheckoutAttempt(pending.key)
+      checkoutAttemptRef.current = null
+    }
+    setError(getCheckoutErrorMessage(reason))
+    setTurnstileToken('')
+    turnstileRef.current?.reset()
+  }
+
   const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault()
 
@@ -194,29 +238,16 @@ export function useCheckoutForm() {
         return
       }
 
-      const { country, city, line, postcode } = trimmedForm
-      const payload = {
-        recipientName: trimmedForm.recipientName,
-        recipientSurname: trimmedForm.recipientSurname,
-        recipientPhone: trimmedForm.recipientPhone || undefined,
-        ...(selectedAddress
-          ? { deliveryAddressId: selectedAddress.id }
-          : { address: { country, city, line, postcode } }),
-      }
-      // A lost response may follow a committed order. Retry that intent with
-      // the same key, including after renewing an expired Turnstile token.
-      const fingerprint = JSON.stringify({
-        account: account.key,
-        payload,
-        items: tempItems.map((item) => ({
-          id: item.productInfo.id,
-          quantity: item.productQuantity,
-          price: item.productInfo.price,
-        })).sort((a, b) => a.id.localeCompare(b.id)),
-      })
+      const payload = checkoutPayload(trimmedForm, selectedAddress)
 
-      if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
-        checkoutAttemptRef.current = { fingerprint, key: crypto.randomUUID() }
+      const intent = await identifyCheckout(userData?.id, payload, tempItems)
+
+      if (!current()) return
+      if (checkoutAttemptRef.current?.fingerprint !== intent.fingerprint) {
+        checkoutAttemptRef.current = {
+          fingerprint: intent.fingerprint,
+          key: reserveCheckoutKey(intent.digest),
+        }
       }
 
       trackGoogleAnalyticsEvent('begin_checkout', {
@@ -238,17 +269,12 @@ export function useCheckoutForm() {
 
       // Redirect to Stripe Hosted Checkout; the backend webhook clears the cart
       // after payment confirmation.
-      if (current()) redirectToHostedCheckout(checkout.checkoutUrl)
-    } catch (error) {
-      if (!current()) return
-      // Validation errors (including an expired checkout session) explicitly
-      // reject the attempt. Network errors and server failures remain uncertain.
-      if (axios.isAxiosError(error) && [400, 422].includes(error.response?.status ?? 0)) {
-        checkoutAttemptRef.current = null
+      if (current()) {
+        redirectToHostedCheckout(checkout.checkoutUrl)
+        clearCheckoutAttempt(checkoutAttemptRef.current.key)
       }
-      setError(getCheckoutErrorMessage(error))
-      setTurnstileToken('')
-      turnstileRef.current?.reset()
+    } catch (error) {
+      if (current()) handleCheckoutFailure(error)
     } finally {
       if (current()) {
         checkoutInFlightRef.current = null
