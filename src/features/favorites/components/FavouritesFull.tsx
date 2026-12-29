@@ -1,6 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import {
+  readOptionalItem,
+  writeOptionalItem,
+} from '@/shared/utils/optionalStorage'
 import FavElement from './FavElement'
 import type { FavoriteProduct } from '@/features/favorites/favoritesTypes'
 import { useFavouritesStore } from '@/features/favorites/public'
@@ -34,45 +38,13 @@ function GridIcon({ active }: { active: boolean }) {
 
 export default function FavouritesFull() {
   const favourites: FavoriteProduct[] = useFavouritesStore((s) => s.favourites)
-  const [view, setView] = useState<'list' | 'grid'>(() => {
-    if (typeof window === 'undefined') return 'list'
-    const saved = window.localStorage.getItem(FAVOURITES_VIEW_KEY)
+  const [view, setView] = useState<'list' | 'grid'>(() =>
+    readOptionalItem(FAVOURITES_VIEW_KEY) === 'grid' ? 'grid' : 'list',
+  )
 
-    return saved === 'grid' ? 'grid' : 'list'
-  })
-
-  useEffect(() => {
-    window.localStorage.setItem(FAVOURITES_VIEW_KEY, view)
-  }, [view])
-
-  const renderContent = () => {
-    if (view === 'grid') {
-      return (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {favourites.map((item: FavoriteProduct, index) => (
-            <FavElement
-              key={item.id}
-              priority={index === 0}
-              product={item}
-              view="grid"
-            />
-          ))}
-        </div>
-      )
-    }
-
-    return (
-      <div className="flex flex-col gap-3">
-        {favourites.map((item: FavoriteProduct, index) => (
-          <FavElement
-            key={item.id}
-            priority={index === 0}
-            product={item}
-            view="list"
-          />
-        ))}
-      </div>
-    )
+  function changeView(next: 'list' | 'grid') {
+    setView(next)
+    writeOptionalItem(FAVOURITES_VIEW_KEY, next)
   }
 
   return (
@@ -93,7 +65,7 @@ export default function FavouritesFull() {
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
               view === 'list' ? 'bg-[#F0F7F4]' : 'hover:bg-black/[0.03]'
             }`}
-            onClick={() => setView('list')}
+            onClick={() => changeView('list')}
           >
             <ListIcon active={view === 'list'} />
           </button>
@@ -103,13 +75,28 @@ export default function FavouritesFull() {
             className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
               view === 'grid' ? 'bg-[#F0F7F4]' : 'hover:bg-black/[0.03]'
             }`}
-            onClick={() => setView('grid')}
+            onClick={() => changeView('grid')}
           >
             <GridIcon active={view === 'grid'} />
           </button>
         </div>
       </div>
-      {renderContent()}
+      <div
+        className={
+          view === 'grid'
+            ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4'
+            : 'flex flex-col gap-3'
+        }
+      >
+        {favourites.map((item, index) => (
+          <FavElement
+            key={item.id}
+            priority={index === 0}
+            product={item}
+            view={view}
+          />
+        ))}
+      </div>
     </div>
   )
 }

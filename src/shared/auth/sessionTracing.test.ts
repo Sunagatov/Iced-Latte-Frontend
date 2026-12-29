@@ -27,3 +27,22 @@ describe('generateTraceId', () => {
     expect(generateTraceId()).not.toBe(generateTraceId())
   })
 })
+
+describe('session tracing without persistent storage', () => {
+  afterEach(() => jest.restoreAllMocks())
+
+  it.each(['getItem', 'setItem'] as const)(
+    'keeps requests working if %s is denied',
+    (operation) => {
+      localStorage.clear()
+      jest.spyOn(Storage.prototype, operation).mockImplementation(() => {
+        throw new DOMException('Storage unavailable', 'SecurityError')
+      })
+
+      const id = getSessionId()
+
+      expect(id).toBeTruthy()
+      expect(getSessionId()).toBe(id)
+    },
+  )
+})
