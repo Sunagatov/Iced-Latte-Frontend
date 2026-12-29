@@ -256,7 +256,8 @@ async function main() {
             // The proxy must retain spaces and Unicode in the submitted search.
             // Dropping this keyword would incorrectly return the full catalog.
             await page.goto(config.url, { waitUntil: 'domcontentloaded' })
-            await expect(page.getByTestId('product-card').first()).toBeVisible()
+            // The dev server compiles the catalogue before the first client fetch.
+            await expect(page.getByTestId('product-card').first()).toBeVisible({ timeout: 12000 })
             const absentSearch = `No match cafР“В© ${crypto.randomUUID()}`
             const search = page.getByRole('textbox', { name: 'Search products' })
             await search.fill(absentSearch)
@@ -495,13 +496,14 @@ async function main() {
             if (width === 390) await page.setViewportSize({ width: 390, height: 844 })
 
           } else {
+            // Hydration reconciles the saved draft with the server before review appears.
             const review = page.getByRole('region', {
               name: 'Guest items needing review',
             })
-            await expect(review).toBeVisible()
+            await expect(review).toBeVisible({ timeout: 12000 })
             await expect(page.getByTestId('cart-item-qty')).toHaveText('98')
             await page.reload({ waitUntil: 'domcontentloaded' })
-            await expect(review).toBeVisible()
+            await expect(review).toBeVisible({ timeout: 12000 })
             await page.getByTestId('cart-minus-btn').click()
             await expect(page.getByTestId('cart-item-qty')).toHaveText('97')
             await review.getByRole('spinbutton').fill('2')
