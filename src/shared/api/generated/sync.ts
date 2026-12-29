@@ -6,6 +6,9 @@
  */
 import { orvalMutator } from '../orvalMutator';
 import type { BodyType } from '../orvalMutator';
+/**
+ * For cart add and merge, each item requires an integer productQuantity from 1 to 99. Duplicate product IDs are combined only after validation. The combined quantity including the saved cart cannot exceed 99. Any invalid row rejects the entire command.
+ */
 export type SyncCommandPayload = { [key: string]: unknown };
 
 export interface SyncCommand {
@@ -14,6 +17,7 @@ export interface SyncCommand {
   /** @minimum 0 */
   expectedRevision: number;
   type: string;
+  /** For cart add and merge, each item requires an integer productQuantity from 1 to 99. Duplicate product IDs are combined only after validation. The combined quantity including the saved cart cannot exceed 99. Any invalid row rejects the entire command. */
   payload: SyncCommandPayload;
 }
 

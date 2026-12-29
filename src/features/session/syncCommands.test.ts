@@ -481,3 +481,127 @@ test('a write rejected for a different authenticated owner retains the original 
     JSON.parse(localStorage.getItem(pendingKeys()[0])!).command.expectedUserId,
   ).toBe(owner)
 })
+
+test('a late timeout cannot recreate a save resolved in another tab', async () => {
+  jest.mocked(executeSyncOperation).mockImplementationOnce(async (_, command) => {
+    const receipt = apply(command)
+
+    localStorage.removeItem(pendingKeys()[0])
+    jest.mocked(getSyncOperation).mockResolvedValue(receipt)
+    throw new Error('late timeout')
+  })
+  const save = executeCommand('cart', 'add', {})
+
+  await expect(save).rejects.toBeInstanceOf(SyncUnknownError)
+  expect(pendingKeys()).toEqual([])
+  const { operationId } = jest.mocked(executeSyncOperation).mock.calls[0][1]
+
+  await expect(retryCommand('cart', operationId)).resolves.toMatchObject({
+    quantity: 1,
+  })
+  expect(executeSyncOperation).toHaveBeenCalledTimes(1)
+})
+
+test('a damaged journal key cannot replay an unrelated operation', async () => {
+  jest.mocked(executeSyncOperation).mockRejectedValueOnce(new Error('lost'))
+  await expect(executeCommand('cart', 'add', {})).rejects.toBeInstanceOf(
+    SyncUnknownError,
+  )
+  const key = pendingKeys()[0]
+  const pending = JSON.parse(localStorage.getItem(key)!)
+
+  pending.command.operationId = 'different-operation'
+  localStorage.setItem(key, JSON.stringify(pending))
+  await expect(readConfirmed('cart')).rejects.toThrow('pending save could not be read')
+  expect(executeSyncOperation).toHaveBeenCalledTimes(1)
+  expect(pendingKeys()).toEqual([key])
+})
+
+test.each([{ revision: -1 }, { revision: 0 }, { data: null }])(
+  'a malformed write snapshot %j keeps the original operation recoverable',
+  async (invalid) => {
+    jest.mocked(executeSyncOperation).mockImplementationOnce(async (_, command) => {
+      const result = apply(command)
+
+      return { ...result, snapshot: { ...result.snapshot, ...invalid } } as SyncResult
+    })
+    await expect(executeCommand('cart', 'add', {})).rejects.toBeInstanceOf(
+      SyncUnknownError,
+    )
+    expect(pendingKeys()).toHaveLength(1)
+    expect(confirmedSnapshot('cart', owner)?.revision).toBe(0)
+    await expect(readConfirmed('cart')).resolves.toMatchObject({ quantity: 1 })
+    expect(pendingKeys()).toEqual([])
+  },
+)
+
+test('logout cancels an enqueued receipt lookup before it can use another session', async () => {
+  const retry = retryCommand('cart', 'missing')
+
+  useAuthStore.getState().reset()
+  await expect(retry).rejects.toMatchObject({ name: 'CanceledError' })
+  expect(getSyncOperation).not.toHaveBeenCalled()
+})
+
+test('a late account conflict cannot start profile recovery after logout', async () => {
+  jest.mocked(executeSyncOperation).mockImplementationOnce(async () => {
+    useAuthStore.getState().reset()
+    throw new AxiosError('conflict', undefined, undefined, undefined, {
+      status: 409,
+    } as never)
+  })
+  await expect(executeCommand('cart', 'add', {})).rejects.toMatchObject({
+    name: 'CanceledError',
+  })
+  expect(getUserProfile).not.toHaveBeenCalled()
+  expect(pendingKeys()).toHaveLength(1)
+})
+
+test('blocked storage cleanup preserves a confirmed result and safe replay', async () => {
+  const blocked = jest.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
+    throw new DOMException('Storage disabled', 'SecurityError')
+  })
+
+  try {
+    await expect(executeCommand('cart', 'add', {})).resolves.toMatchObject({
+      quantity: 1,
+    })
+    expect(pendingKeys()).toHaveLength(1)
+  } finally {
+    blocked.mockRestore()
+  }
+  await expect(readConfirmed('cart')).resolves.toMatchObject({ quantity: 1 })
+  expect(pendingKeys()).toHaveLength(0)
+})
+
+test('concurrent removal during recovery does not skip the following command', async () => {
+  for (const operationId of ['first', 'second']) {
+    const command = {
+      operationId,
+      expectedUserId: owner,
+      expectedRevision: 0,
+      type: 'add',
+      payload: {},
+    }
+
+    localStorage.setItem(
+      `iced-sync-operation:${owner}:cart:${operationId}`,
+      JSON.stringify({ command, source: 'another-tab', createdAt: 1, status: 'sending' }),
+    )
+  }
+  const original = Storage.prototype.getItem
+  const disappearing = pendingKeys()[0]
+  const spy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation((name) => {
+    if (name === disappearing) localStorage.removeItem(name)
+
+    return original.call(localStorage, name)
+  })
+
+  try {
+    await expect(readConfirmed('cart')).resolves.toMatchObject({ quantity: 1 })
+    expect(executeSyncOperation).toHaveBeenCalledTimes(1)
+    expect(pendingKeys()).toEqual([])
+  } finally {
+    spy.mockRestore()
+  }
+})

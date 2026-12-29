@@ -23,15 +23,20 @@ These are distinct:
 - **Guest draft:** selections made before sign-in. Rejected drafts are shown
   separately from the account collection and can be corrected or discarded.
 
-`session/syncCommands.ts` is the write gateway for cart, favourites and profile.
-It serializes writes per account/resource in this tab. Commands are saved to
+`session/syncCommands.ts` coordinates writes for cart, favourites and profile.
+It serializes writes per account and resource in this tab. `syncJournal.ts` saves commands to
 browser local storage before dispatch, using a separate key per operation, so a
 reload or another tab cannot overwrite a whole pending-operation array. A storage
-failure prevents dispatch. A new click gets a new ID at entry, even when its
+failure before saving prevents dispatch. A new click gets a new ID at entry, even when its
 payload matches an uncertain command or a copied tab shares browser storage.
 Only an explicit retry reuses an ID. Wire payloads are frozen before queueing.
-Clearing browser data loses this client recovery
-journal; it does not undo server changes.
+The outcome starts as unknown. Timeouts never rewrite the journal, because
+another tab may have already confirmed the operation and removed its key.
+Recovery checks the key against the saved owner, resource and operation ID.
+Only a matching receipt with a valid snapshot at or after the applied revision
+allows cleanup. If storage becomes inaccessible after confirmation, retrying
+the retained ID retrieves the receipt without repeating the change. Clearing
+browser data loses the recovery journal and cannot undo server changes.
 
 ## Server outcomes and retries
 

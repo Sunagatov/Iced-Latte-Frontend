@@ -16,15 +16,9 @@ import {
   confirmedSnapshot,
   type Resource,
 } from './resourceState'
+import { forgetCommand, readJournal, saveCommand } from './syncJournal'
 
 type Payload = Record<string, unknown>
-type Pending = {
-  command: SyncCommand
-  createdAt: number
-  source: string
-  status: 'sending' | 'unknown'
-}
-const prefix = 'iced-sync-operation:'
 const queues = new Map<string, Promise<unknown>>()
 
 export class SyncRejectedError extends Error {
@@ -53,7 +47,7 @@ export function pendingCommands(
 
   if (state.status !== 'authenticated' || !state.userData?.id) return []
 
-  return pending(resource, state.userData.id).map((record) => record.command)
+  return readJournal(resource, state.userData.id)
 }
 
 function actorId(): string {
@@ -64,40 +58,7 @@ function actorId(): string {
 
   return state.userData.id
 }
-function key(resource: Resource, owner: string, id: string) {
-  return `${prefix}${owner}:${resource}:${id}`
-}
-function pending(resource: Resource, owner: string): Pending[] {
-  const start = `${prefix}${owner}:${resource}:`
-  const records: Pending[] = []
 
-  for (let i = 0; i < localStorage.length; i++) {
-    const name = localStorage.key(i)
-
-    if (!name?.startsWith(start)) continue
-    try {
-      const record = JSON.parse(localStorage.getItem(name)!) as Pending
-
-      if (
-        record.command.expectedUserId !== owner ||
-        typeof record.command.operationId !== 'string' ||
-        typeof record.command.type !== 'string' ||
-        !record.command.payload ||
-        !Number.isSafeInteger(record.command.expectedRevision) ||
-        !Number.isFinite(record.createdAt) ||
-        typeof record.source !== 'string'
-      )
-        throw new Error('Invalid pending save')
-      records.push(record)
-    } catch {
-      throw new Error(
-        'A pending save could not be read. Keep this browser data and retry after reloading.',
-      )
-    }
-  }
-
-  return records.sort((a, b) => a.createdAt - b.createdAt)
-}
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
   if (value && typeof value === 'object')
@@ -126,54 +87,78 @@ function enqueue<T>(
 
   return promise
 }
-async function send(resource: Resource, record: Pending): Promise<SyncResult> {
-  let result: SyncResult
 
-  try {
-    result = await executeSyncOperation(resource, record.command, {
-      headers: { 'Idempotency-Key': record.command.operationId },
-      cache: false,
-    } as object)
-  } catch (error) {
-    localStorage.setItem(
-      key(resource, record.command.expectedUserId, record.command.operationId),
-      JSON.stringify({ ...record, status: 'unknown' }),
-    )
-    if (isAxiosError(error) && error.response?.status === 409) {
-      await checkAccount(record.command.expectedUserId)
-    }
-    // Includes timeouts and aborts: neither proves the database rolled back.
-    throw new SyncUnknownError(record.command.operationId)
-  }
+function validSnapshot(snapshot: SyncSnapshot): boolean {
+  return (
+    Number.isSafeInteger(snapshot?.revision) &&
+    snapshot.revision >= 0 &&
+    snapshot.data !== null &&
+    typeof snapshot.data === 'object' &&
+    !Array.isArray(snapshot.data)
+  )
+}
+
+function confirmResult(result: SyncResult, owner: string, operationId: string) {
   if (
-    result.operationId !== record.command.operationId ||
-    !['APPLIED', 'REJECTED'].includes(result.outcome) ||
-    !Number.isSafeInteger(result.snapshot?.revision)
+    result?.operationId !== operationId ||
+    result.snapshot?.userId !== owner ||
+    !validSnapshot(result.snapshot) ||
+    !Number.isSafeInteger(result.appliedRevision) ||
+    result.appliedRevision < 0 ||
+    result.appliedRevision > result.snapshot.revision ||
+    !Array.isArray(result.conflicts) ||
+    typeof result.code !== 'string' ||
+    typeof result.message !== 'string' ||
+    !['APPLIED', 'REJECTED'].includes(result.outcome)
   )
-    throw new SyncUnknownError(record.command.operationId)
-  if (result.snapshot.userId !== record.command.expectedUserId) {
-    await checkAccount(record.command.expectedUserId)
-    throw new SyncUnknownError(record.command.operationId)
-  }
-  localStorage.removeItem(
-    key(resource, record.command.expectedUserId, record.command.operationId),
-  )
+    throw new SyncUnknownError(operationId)
 
   return result
 }
+
+async function send(
+  resource: Resource,
+  command: SyncCommand,
+): Promise<SyncResult> {
+  const scope = captureAccountScope()
+  const { expectedUserId, operationId } = command
+  let result: SyncResult
+
+  try {
+    result = await executeSyncOperation(resource, command, {
+      headers: { 'Idempotency-Key': operationId },
+      cache: false,
+    } as object)
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 409) {
+      await checkAccount(expectedUserId, scope)
+    }
+    // The command was persisted before dispatch. Rewriting it could undo
+    // another tab's successful recovery after our response was lost.
+    throw new SyncUnknownError(operationId)
+  }
+  if (result?.snapshot?.userId && result.snapshot.userId !== expectedUserId)
+    await checkAccount(expectedUserId, scope)
+  confirmResult(result, expectedUserId, operationId)
+  forgetCommand(resource, command)
+
+  return result
+}
+
 async function latest(
   resource: Resource,
   owner: string,
 ): Promise<SyncSnapshot> {
+  const scope = captureAccountScope()
   const snapshot = await readSyncResource(resource, { cache: false } as object)
 
-  if (snapshot.userId !== owner) {
-    await checkAccount(owner)
+  if (snapshot?.userId !== owner) {
+    await checkAccount(owner, scope)
     throw new CanceledError('Account changed. Refresh your session.')
   }
-  if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0)
+  if (!validSnapshot(snapshot))
     throw new Error(
-      'The server returned an invalid resource revision. Refresh before saving.',
+      'The server returned an invalid resource snapshot. Refresh before saving.',
     )
 
   return snapshot
@@ -189,24 +174,18 @@ async function knownOutcome(
       cache: false,
     } as object)
 
-    if (
-      result.operationId !== operationId ||
-      result.snapshot?.userId !== owner ||
-      !Number.isSafeInteger(result.snapshot.revision) ||
-      result.snapshot.revision < 0 ||
-      !['APPLIED', 'REJECTED'].includes(result.outcome)
-    )
-      throw new SyncUnknownError(operationId)
-
-    return result
+    return confirmResult(result, owner, operationId)
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null
     throw error
   }
 }
 
-async function checkAccount(owner: string): Promise<void> {
-  const scope = captureAccountScope()
+async function checkAccount(
+  owner: string,
+  scope: ReturnType<typeof captureAccountScope>,
+): Promise<void> {
+  if (!scope.isCurrent()) throw new CanceledError()
   const user = (await getUserProfile({ cache: false } as object)) as UserData
 
   if (scope.isCurrent() && user.id !== owner) {
@@ -225,8 +204,8 @@ export function readConfirmed<T>(resource: Resource): Promise<T> {
     if (!scope.isCurrent()) throw new CanceledError()
     let rejected: SyncResult | undefined
 
-    for (const record of pending(resource, owner)) {
-      const result = await send(resource, record)
+    for (const command of readJournal(resource, owner)) {
+      const result = await send(resource, command)
 
       if (!scope.isCurrent()) throw new CanceledError()
       acceptSnapshot(resource, result.snapshot)
@@ -259,17 +238,17 @@ export function executeCommand<T>(
 
   return enqueue(resource, owner, async () => {
     if (!scope.isCurrent()) throw new CanceledError()
-    for (const record of pending(resource, owner)) {
+    for (const command of readJournal(resource, owner)) {
       if (
-        operationId === record.command.operationId &&
-        (record.command.type !== type ||
-          canonical(record.command.payload) !== canonical(intent))
+        operationId === command.operationId &&
+        (command.type !== type ||
+          canonical(command.payload) !== canonical(intent))
       )
         throw new Error(
           'A pending operation cannot be changed. Resolve the original save before editing its draft.',
         )
-      const same = intentId === record.command.operationId
-      const result = await send(resource, record)
+      const same = intentId === command.operationId
+      const result = await send(resource, command)
 
       if (!scope.isCurrent()) throw new CanceledError()
       const accepted = acceptSnapshot(resource, result.snapshot)
@@ -306,19 +285,9 @@ export function executeCommand<T>(
       type,
       payload: intent,
     }
-    const record: Pending = {
-      command,
-      source: 'explicit-operation-v2',
-      createdAt: Date.now(),
-      status: 'sending',
-    }
 
-    // Refuse to dispatch if durability cannot be established.
-    localStorage.setItem(
-      key(resource, owner, command.operationId),
-      JSON.stringify(record),
-    )
-    const result = await send(resource, record)
+    saveCommand(resource, command)
+    const result = await send(resource, command)
 
     if (!scope.isCurrent()) throw new CanceledError()
     const accepted = acceptSnapshot(resource, result.snapshot)
@@ -334,14 +303,15 @@ export function retryCommand<T>(
   operationId: string,
 ): Promise<T> {
   const owner = actorId()
-  const record = pending(resource, owner).find(
-    (item) => item.command.operationId === operationId,
+  const command = readJournal(resource, owner).find(
+    (item) => item.operationId === operationId,
   )
 
-  if (!record) {
+  if (!command) {
     const scope = captureAccountScope()
 
     return enqueue(resource, owner, async () => {
+      if (!scope.isCurrent()) throw new CanceledError()
       const result = await knownOutcome(resource, owner, operationId)
 
       if (!scope.isCurrent()) throw new CanceledError()
@@ -357,10 +327,7 @@ export function retryCommand<T>(
     })
   }
 
-  return executeCommand<T>(
-    resource,
-    record.command.type,
-    record.command.payload,
-    { operationId },
-  )
+  return executeCommand<T>(resource, command.type, command.payload, {
+    operationId,
+  })
 }
