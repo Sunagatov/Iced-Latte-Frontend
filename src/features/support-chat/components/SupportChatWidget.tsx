@@ -3,6 +3,7 @@
 import { FormEvent } from 'react'
 import Link from 'next/link'
 import { RiChat3Line, RiCloseLine, RiSendPlane2Line } from 'react-icons/ri'
+import { useAccountScopeKey } from '@/features/auth/accountScope'
 import TurnstileWidget from '@/shared/ui/TurnstileWidget'
 import { SUPPORT_CHAT_MESSAGE_MAX_LENGTH } from '@/features/support-chat/config'
 import { useSupportChat } from '@/features/support-chat/useSupportChat'
@@ -33,6 +34,12 @@ function customerDeliveryLabel(
 }
 
 export default function SupportChatWidget() {
+  const accountKey = useAccountScopeKey()
+
+  return <AccountSupportChat key={accountKey} />
+}
+
+function AccountSupportChat() {
   const {
     canUseChat,
     draft,

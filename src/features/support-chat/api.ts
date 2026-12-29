@@ -44,11 +44,12 @@ export async function getSupportChatWebSocketTicket(): Promise<SupportChatWebSoc
 export async function getSupportChatHistory(
   conversationId: string,
   page = 0,
+  signal?: AbortSignal,
 ): Promise<SupportChatMessagePageDto> {
   return getSupportChatMessages(
     conversationId,
     { page, size: SUPPORT_CHAT_HISTORY_PAGE_SIZE },
-    noCacheRequestConfig,
+    { ...noCacheRequestConfig, signal },
   )
 }
 

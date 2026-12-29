@@ -47,6 +47,20 @@ const SUPPORT_CHAT_TURNSTILE_RETRY_PROBLEM_SLUGS = new Set([
   'support-chat-rate-limited',
 ])
 
+async function loadAllHistory(conversationId: string, signal: AbortSignal) {
+  const first = await getSupportChatHistory(conversationId, 0, signal)
+  const messages = [...first.messages]
+
+  for (let page = 1; page < first.totalPages; page += 1) {
+    signal.throwIfAborted()
+    const history = await getSupportChatHistory(conversationId, page, signal)
+
+    messages.push(...history.messages)
+  }
+
+  return messages
+}
+
 function mergeMessages(
   current: SupportChatMessageDto[],
   incoming: SupportChatMessageDto[],
@@ -62,7 +76,9 @@ function mergeMessages(
   )
 }
 
-function needsFirstMessageTurnstile(messages: SupportChatMessageDto[]): boolean {
+function needsFirstMessageTurnstile(
+  messages: SupportChatMessageDto[],
+): boolean {
   return !messages.some(
     (message) =>
       message.senderType === SupportChatMessageDtoSenderType.CUSTOMER,
@@ -87,7 +103,9 @@ function problemSlug(error: unknown): string | undefined {
 }
 
 function requiresTurnstileRetry(error: unknown): boolean {
-  return SUPPORT_CHAT_TURNSTILE_RETRY_PROBLEM_SLUGS.has(problemSlug(error) ?? '')
+  return SUPPORT_CHAT_TURNSTILE_RETRY_PROBLEM_SLUGS.has(
+    problemSlug(error) ?? '',
+  )
 }
 
 function shouldStartNewClientMessage(error: unknown): boolean {
@@ -116,7 +134,9 @@ export function useSupportChat() {
   const [turnstileRetryRequired, setTurnstileRetryRequired] = useState(false)
   const turnstileRef = useRef<TurnstileInstance>(null)
   const clientMessageIdRef = useRef<string | null>(null)
-  const reconnectingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reconnectingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  )
   const chatSessionVersionRef = useRef(0)
 
   const clearReconnectTimer = useCallback(() => {
@@ -200,25 +220,13 @@ export function useSupportChat() {
     resetChatState({ clearDraft: false, close: false })
   }, [open, resetChatState, visible])
 
-  const loadAllHistory = useCallback(async (conversationId: string) => {
-    const firstPage = await getSupportChatHistory(conversationId, 0)
-    let nextMessages = firstPage.messages
-
-    for (let page = 1; page < firstPage.totalPages; page += 1) {
-      const historyPage = await getSupportChatHistory(conversationId, page)
-
-      nextMessages = [...nextMessages, ...historyPage.messages]
-    }
-
-    return nextMessages
-  }, [])
-
   useEffect(() => {
     if (!visible || !open) {
       return
     }
 
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
 
     async function load() {
       setLoadState('loading')
@@ -230,7 +238,7 @@ export function useSupportChat() {
       try {
         const nextAvailability = await getSupportChatAvailability()
 
-        if (cancelled) return
+        if (signal.aborted) return
 
         setAvailability(nextAvailability)
 
@@ -243,15 +251,20 @@ export function useSupportChat() {
         }
 
         const nextConversation = await getSupportChatConversation()
-        const historyMessages = await loadAllHistory(nextConversation.id)
 
-        if (cancelled) return
+        if (signal.aborted) return
+        const historyMessages = await loadAllHistory(
+          nextConversation.id,
+          signal,
+        )
+
+        if (signal.aborted) return
 
         setConversation(nextConversation)
         setMessages((current) => mergeMessages(current, historyMessages))
         setLoadState('ready')
       } catch (loadError) {
-        if (cancelled) return
+        if (signal.aborted) return
 
         setAvailability(null)
         setConversation(null)
@@ -264,38 +277,45 @@ export function useSupportChat() {
     void load()
 
     return () => {
-      cancelled = true
+      controller.abort()
     }
-  }, [loadAllHistory, open, visible])
+  }, [open, visible])
 
   useEffect(() => {
     if (!open || !canUseChat || !conversation) {
       return
     }
 
-    let active = true
+    const controller = new AbortController()
+    const { signal } = controller
+    let refreshing = false
 
     const refreshHistory = async () => {
+      if (refreshing || signal.aborted) return
+
+      refreshing = true
       try {
-        const historyMessages = await loadAllHistory(conversation.id)
+        const history = await loadAllHistory(conversation.id, signal)
 
-        if (!active) return
-
-        setMessages((current) => mergeMessages(current, historyMessages))
+        if (!signal.aborted) {
+          setMessages((current) => mergeMessages(current, history))
+        }
       } catch {
-        // Live reconnect recovery is best-effort; the next open/page refresh also reloads history.
+        // The next poll retries a failed reconnect or history read.
+      } finally {
+        refreshing = false
       }
     }
 
     const subscription = subscribeToSupportChatMessages({
       conversationId: conversation.id,
       onMessage: (message) => {
-        if (!active) return
+        if (signal.aborted) return
 
         setMessages((current) => mergeMessages(current, [message]))
       },
       onConnectionStateChange: (connected) => {
-        if (!active) return
+        if (signal.aborted) return
 
         clearReconnectTimer()
 
@@ -307,49 +327,26 @@ export function useSupportChat() {
         }
 
         reconnectingTimerRef.current = setTimeout(() => {
-          if (!active) return
+          if (signal.aborted) return
 
           setLiveReconnecting(true)
         }, 1200)
       },
     })
 
+    const intervalId = setInterval(
+      refreshHistory,
+      SUPPORT_CHAT_HISTORY_REFRESH_INTERVAL_MS,
+    )
+
     return () => {
-      active = false
+      controller.abort()
+      clearInterval(intervalId)
       clearReconnectTimer()
       setLiveReconnecting(false)
       subscription.disconnect()
     }
-  }, [canUseChat, clearReconnectTimer, conversation, loadAllHistory, open])
-
-  useEffect(() => {
-    if (!open || !canUseChat || !conversation) {
-      return
-    }
-
-    let active = true
-
-    const refreshHistory = async () => {
-      try {
-        const historyMessages = await loadAllHistory(conversation.id)
-
-        if (!active) return
-
-        setMessages((current) => mergeMessages(current, historyMessages))
-      } catch {
-        // The live subscription remains the primary path; polling is a fallback.
-      }
-    }
-
-    const intervalId = setInterval(() => {
-      void refreshHistory()
-    }, SUPPORT_CHAT_HISTORY_REFRESH_INTERVAL_MS)
-
-    return () => {
-      active = false
-      clearInterval(intervalId)
-    }
-  }, [canUseChat, conversation, loadAllHistory, open])
+  }, [canUseChat, clearReconnectTimer, conversation, open])
 
   const handleTurnstileVerify = useCallback((token: string) => {
     setTurnstileToken(token)

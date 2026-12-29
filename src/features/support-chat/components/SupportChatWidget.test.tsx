@@ -259,6 +259,63 @@ describe('SupportChatWidget', () => {
     expect(await screen.findByText(/Sent/)).toBeInTheDocument()
   })
 
+  it('drops the previous draft and subscription on a direct switch between accounts', async () => {
+    authenticate()
+    mockReadyChat()
+    const disconnect = jest.fn()
+
+    mockedSubscribeToSupportChatMessages.mockReturnValue({ disconnect })
+    render(<SupportChatWidget />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open support chat' }))
+    const input = await screen.findByLabelText('Message')
+
+    await waitFor(() => expect(mockedSubscribeToSupportChatMessages).toHaveBeenCalledTimes(1))
+    fireEvent.change(input, { target: { value: 'Private draft' } })
+    act(() => {
+      const auth = useAuthStore.getState()
+
+      auth.setAuthenticated(auth.userData)
+    })
+    expect(screen.getByLabelText('Message')).toHaveValue('Private draft')
+    expect(disconnect).not.toHaveBeenCalled()
+
+    act(() => {
+      const auth = useAuthStore.getState()
+
+      auth.setAuthenticated({ ...auth.userData!, email: 'other@example.com' })
+    })
+
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('Message')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open support chat' }))
+    expect(await screen.findByLabelText('Message')).toHaveValue('')
+  })
+
+  it('shares one history refresh across reconnects and stops pagination on close', async () => {
+    authenticate()
+    mockReadyChat()
+    render(<SupportChatWidget />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open support chat' }))
+    await waitFor(() => expect(mockedSubscribeToSupportChatMessages).toHaveBeenCalledTimes(1))
+    const { onConnectionStateChange } = mockedSubscribeToSupportChatMessages.mock.calls[0][0]
+    const pending = deferred<Awaited<ReturnType<typeof getSupportChatHistory>>>()
+
+    mockedGetSupportChatHistory.mockReturnValueOnce(pending.promise)
+
+    act(() => {
+      onConnectionStateChange?.(true)
+      onConnectionStateChange?.(true)
+    })
+    expect(mockedGetSupportChatHistory).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Hide support chat' }))
+    expect(mockedGetSupportChatHistory.mock.calls[1][2]?.aborted).toBe(true)
+    await act(async () => {
+      pending.resolve({ messages: [], page: 0, totalPages: 2, size: 30, totalElements: 32 })
+      await pending.promise
+    })
+    expect(mockedGetSupportChatHistory).toHaveBeenCalledTimes(2)
+  })
+
   it('ignores completed sends after the chat session is reset', async () => {
     authenticate()
     mockReadyChat()
@@ -693,8 +750,8 @@ describe('SupportChatWidget', () => {
 
     expect(await screen.findByText('First page message')).toBeInTheDocument()
     expect(await screen.findByText('Second page message')).toBeInTheDocument()
-    expect(mockedGetSupportChatHistory).toHaveBeenNthCalledWith(1, 'conversation-1', 0)
-    expect(mockedGetSupportChatHistory).toHaveBeenNthCalledWith(2, 'conversation-1', 1)
+    expect(mockedGetSupportChatHistory).toHaveBeenNthCalledWith(1, 'conversation-1', 0, expect.any(AbortSignal))
+    expect(mockedGetSupportChatHistory).toHaveBeenNthCalledWith(2, 'conversation-1', 1, expect.any(AbortSignal))
   })
 
   it('clears loaded chat state when the user becomes anonymous', async () => {
