@@ -63,7 +63,7 @@ npm run test:e2e:report
 | Checkout | `checkout.e2e.ts` | 🔴 High | protected route, form, submit behavior |
 | Orders | `profile-orders.e2e.ts` | 🟡 Medium | order history and order states |
 | Order detail recovery | `sync-lifecycle.real.mjs` via backend `SyncBrowserIntegrationTest` | 🔴 High | A disposable local order's first detail read fails; visible error and retry recover real backend data on desktop/mobile. No payment or production account is used. |
-| Checkout and confirmation boundaries | `CheckoutSuccess.regressions.test.tsx`, `useCheckoutForm.test.ts`, `useOrderCardController.test.ts` and `sync-lifecycle.real.mjs` | 🔴 High | Old receipts preserve the current cart; analytics use order snapshots; late responses cannot cross accounts/navigation. Browser checks verify confirmation focus/Tab/Escape and the real provider-disabled confirmation fallback; paid/pending cases use isolated unit fixtures. |
+| Checkout and confirmation boundaries | `CheckoutSuccess.regressions.test.tsx`, `useCheckoutForm.test.ts`, `useOrderCardController.test.ts` and `sync-lifecycle.real.mjs` | 🔴 High | Old receipts preserve the current cart; analytics use order snapshots; late responses cannot cross accounts/navigation. Browser checks verify native order confirmation, background isolation, keyboard wrapping, Escape, focus return and the provider-disabled fallback. Unit tests cover paid and pending cases, saved address readiness, manual entry, checkout retry keys and partial reorders. |
 | Profile | `profile-orders.e2e.ts`, profile tests | 🟡 Medium | profile display/edit behavior |
 
 ---
@@ -123,6 +123,15 @@ Add or keep coverage when touching these areas:
 - slow network / loading states
 
 ---
+
+## Review filter smoke check
+
+For a product with reviews, compare the public API and storefront proxy using
+`?productRatings=3&productRatings=5`. Check the result count against the sum
+of those two rating buckets. The storefront uses commas in its internal cache
+key and serializes the request as repeated parameters. On 29 December 2026 the
+direct public endpoint returned HTTP 403 for a literal comma, while repeated
+parameters worked on both routes.
 
 ## 🧪 Test Data Rules
 

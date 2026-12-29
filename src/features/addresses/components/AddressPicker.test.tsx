@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { useAuthStore } from '@/features/auth/store'
 import AddressPicker from './AddressPicker'
 import { useAddressStore } from '../store'
@@ -47,6 +47,45 @@ describe('AddressPicker', () => {
     expect(screen.getByText('Loading saved addresses...')).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
     expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('reloads saved addresses for a new account ID with the same email', async () => {
+    const fetch = jest.fn(async () => {})
+    const user = { email: 'same@example.invalid', firstName: 'Test', lastName: 'User', address: {} }
+
+    useAddressStore.setState({ fetch, addresses: [defaultAddress] })
+    useAuthStore.getState().setAuthenticated({ ...user, id: 'first' })
+    render(<AddressPicker mode="loading" onModeChange={jest.fn()} onSelect={jest.fn()} selected={null} />)
+    await screen.findByRole('button', { name: 'Saved addresses' })
+    act(() => useAuthStore.getState().setAuthenticated({ ...user, id: 'second' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  })
+
+  it.each([
+    { addresses: [], mode: 'new' },
+    { addresses: [defaultAddress], mode: 'loading' },
+  ])('uses $mode mode on a failed address read and clears any selection', async ({ addresses, mode }) => {
+    const onModeChange = jest.fn()
+    const onSelect = jest.fn()
+    const fetch = jest.fn(async () => {
+      useAddressStore.setState({ error: 'Could not load addresses.' })
+    })
+
+    useAddressStore.setState({ fetch, addresses })
+    useAuthStore.setState({ status: 'authenticated', isLoggedIn: true })
+    render(
+      <AddressPicker
+        mode="saved"
+        onModeChange={onModeChange}
+        onSelect={onSelect}
+        selected={defaultAddress}
+      />,
+    )
+
+    await screen.findByRole('alert')
+    expect(onModeChange).toHaveBeenLastCalledWith(mode)
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
   })
 
   it('switches to saved addresses after authenticated fetch resolves', async () => {

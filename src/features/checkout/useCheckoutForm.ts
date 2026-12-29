@@ -26,7 +26,6 @@ import {
 import type { DeliveryAddress } from '@/features/addresses/public'
 import type {
   CheckoutAddressMode,
-  CheckoutAddressSelection,
   CheckoutFormValues,
 } from '@/features/checkout/checkoutTypes'
 import { redirectToHostedCheckout } from '@/features/checkout/redirect'
@@ -43,27 +42,6 @@ function getInitialFormValues(): CheckoutFormValues {
     city: userData?.address?.city ?? '',
     line: userData?.address?.line ?? '',
     postcode: userData?.address?.postcode ?? '',
-  }
-}
-
-function resolveShippingAddress(
-  form: CheckoutFormValues,
-  selectedAddress: DeliveryAddress | null,
-): CheckoutAddressSelection['shippingAddress'] {
-  if (selectedAddress) {
-    return {
-      country: selectedAddress.country,
-      city: selectedAddress.city,
-      line: selectedAddress.line,
-      postcode: selectedAddress.postcode,
-    }
-  }
-
-  return {
-    country: form.country,
-    city: form.city,
-    line: form.line,
-    postcode: form.postcode,
   }
 }
 
@@ -104,15 +82,18 @@ function getCheckoutPreflightError(hasItems: boolean, turnstileToken: string): s
 }
 
 export function useCheckoutForm() {
-  const { status, userData } = useAuthStore()
+  const userData = useAuthStore((state) => state.userData)
   const accountKey = useAccountScopeKey()
-  const hasSavedAddresses = useAddressStore(
-    (state) => state.addresses.length > 0,
-  )
   const { tempItems } = useCartStore()
   const [selectedAddress, setSelectedAddress] =
     useState<DeliveryAddress | null>(null)
   const [addressMode, setAddressMode] = useState<CheckoutAddressMode>('loading')
+  const savedAddressReady = useAddressStore((state) =>
+    !state.loading && !state.error && state.addresses.some((address) => address.id === selectedAddress?.id),
+  )
+  const addressReady = addressMode === 'new'
+    ? !selectedAddress
+    : addressMode === 'saved' && savedAddressReady
   const [form, setForm] = useState<CheckoutFormValues>(getInitialFormValues)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -193,6 +174,12 @@ export function useCheckoutForm() {
       return
     }
 
+    if (!addressReady) {
+      setError('Please confirm your delivery address before placing an order.')
+
+      return
+    }
+
     const request = {}
     const current = () => mounted.current && account.isCurrent() && checkoutInFlightRef.current === request
 
@@ -208,13 +195,14 @@ export function useCheckoutForm() {
         return
       }
 
+      const { country, city, line, postcode } = trimmedForm
       const payload = {
         recipientName: trimmedForm.recipientName,
         recipientSurname: trimmedForm.recipientSurname,
         recipientPhone: trimmedForm.recipientPhone || undefined,
         ...(selectedAddress
           ? { deliveryAddressId: selectedAddress.id }
-          : { address: resolveShippingAddress(trimmedForm, null) }),
+          : { address: { country, city, line, postcode } }),
       }
       // A lost response may follow a committed order. Retry that intent with
       // the same key, including after renewing an expired Turnstile token.
@@ -280,8 +268,8 @@ export function useCheckoutForm() {
 
   return {
     addressMode,
-    canEditManualAddress:
-      addressMode === 'new' || (status !== 'loading' && !hasSavedAddresses),
+    addressReady,
+    canEditManualAddress: addressMode === 'new',
     error: formAccount.current === accountKey ? error : '',
     checkoutTurnstileEnabled,
     form: formAccount.current === accountKey ? form : getInitialFormValues(),

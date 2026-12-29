@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { useAuthStore, type AuthStore } from '@/features/auth/public'
+import { useAuthStore } from '@/features/auth/public'
+import { useAccountScopeKey } from '@/features/auth/accountScope'
 import type { CheckoutAddressMode } from '@/features/checkout/checkoutTypes'
 import { useAddressStore } from '../store'
 import type { DeliveryAddress } from '../types'
@@ -21,28 +22,21 @@ export default function AddressPicker({
   selected,
 }: Props) {
   const { addresses, fetch, loading, error } = useAddressStore()
-  const account = useAuthStore((state) => state.userData?.email ?? null)
-  const [initialFetchComplete, setInitialFetchComplete] = useState(false)
-  const authStatus = useAuthStore(
-    (state: AuthStore): AuthStore['status'] => state.status,
-  )
+  const account = useAccountScopeKey()
+  const [loadedAccount, setLoadedAccount] = useState<string | null>(null)
+  const authStatus = useAuthStore((state) => state.status)
+  const initialFetchComplete = loadedAccount === account
   const defaultAddress =
     addresses.find((address) => address.isDefault) ?? addresses[0] ?? null
 
   useEffect(() => {
-    if (authStatus !== 'authenticated') {
-      setInitialFetchComplete(false)
-
-      return
-    }
+    if (authStatus !== 'authenticated') return
 
     let cancelled = false
 
-    setInitialFetchComplete(false)
-
     void fetch().finally(() => {
       if (!cancelled) {
-        setInitialFetchComplete(true)
+        setLoadedAccount(account)
       }
     })
 
@@ -53,7 +47,7 @@ export default function AddressPicker({
 
   useEffect(() => {
     if (authStatus === 'anonymous' || error) {
-      onModeChange(authStatus === 'anonymous' ? 'new' : 'loading')
+      onModeChange(authStatus === 'anonymous' || addresses.length === 0 ? 'new' : 'loading')
       onSelect(null)
 
       return

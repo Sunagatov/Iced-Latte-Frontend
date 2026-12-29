@@ -3,6 +3,7 @@ import { AxiosError } from 'axios'
 import type * as React from 'react'
 import { useCheckoutForm } from '@/features/checkout/useCheckoutForm'
 import * as paymentApi from '@/features/payment/paymentApi'
+import { useAddressStore } from '@/features/addresses/store'
 import { useCartStore } from '@/features/cart/public'
 import { useAuthStore } from '@/features/auth/public'
 import { redirectToHostedCheckout } from '@/features/checkout/redirect'
@@ -29,9 +30,18 @@ function mockSubmitEvent() {
   } as unknown as React.SyntheticEvent<HTMLFormElement>
 }
 
+function renderManualCheckout() {
+  const view = renderHook(() => useCheckoutForm())
+
+  act(() => view.result.current.setAddressMode('new'))
+
+  return view
+}
+
 describe('useCheckoutForm', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    useAddressStore.getState().reset()
     mockCheckoutTurnstileEnabled = false
 
     useAuthStore.setState({
@@ -63,6 +73,39 @@ describe('useCheckoutForm', () => {
     })
   })
 
+  it('never silently submits the profile address while saved addresses are unresolved', async () => {
+    const { result } = renderHook(() => useCheckoutForm())
+
+    await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+    expect(mockedPaymentApi.createCheckout).not.toHaveBeenCalled()
+    act(() => result.current.setAddressMode('saved'))
+    await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+    expect(mockedPaymentApi.createCheckout).not.toHaveBeenCalled()
+  })
+
+  it('uses a confirmed saved address by ID and refuses a stale selection', async () => {
+    const saved = { id: 'home', label: 'Home', isDefault: true, line: 'Test', city: 'Test', postcode: 'TEST', country: 'UK' }
+
+    mockedPaymentApi.createCheckout.mockResolvedValue({
+      orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test',
+    })
+    useAddressStore.setState({ addresses: [saved] })
+    const { result } = renderHook(() => useCheckoutForm())
+
+    act(() => {
+      result.current.setAddressMode('saved')
+      result.current.setSelectedAddress(saved)
+    })
+    await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+    const [payload] = mockedPaymentApi.createCheckout.mock.calls[0]
+
+    expect(payload.deliveryAddressId).toBe('home')
+    expect(payload).not.toHaveProperty('address')
+    act(() => useAddressStore.setState({ addresses: [] }))
+    await act(async () => result.current.handleSubmit(mockSubmitEvent()))
+    expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(1)
+  })
+
   it('calls createCheckout with correct payload on submit', async () => {
     mockedPaymentApi.createCheckout.mockResolvedValue({
       orderId: 'o1',
@@ -70,7 +113,7 @@ describe('useCheckoutForm', () => {
       checkoutUrl: 'https://checkout.stripe.com/test',
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -90,7 +133,7 @@ describe('useCheckoutForm', () => {
   })
 
   it('resets private form and address selection for a different UUID even with the same email', () => {
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     act(() => result.current.setSelectedAddress({ id: 'address-old', city: 'Private city' } as never))
     act(() => useAuthStore.getState().setAuthenticated({
@@ -104,7 +147,7 @@ describe('useCheckoutForm', () => {
     let reject!: (error: Error) => void
 
     mockedPaymentApi.createCheckout.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail }))
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
     let pending!: Promise<void>
 
     act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
@@ -119,12 +162,13 @@ describe('useCheckoutForm', () => {
     const complete: Array<(value: Awaited<ReturnType<typeof paymentApi.createCheckout>>) => void> = []
 
     mockedPaymentApi.createCheckout.mockImplementation(() => new Promise(resolve => { complete.push(resolve) }))
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
     let old!: Promise<void>
     let current!: Promise<void>
 
     act(() => { old = result.current.handleSubmit(mockSubmitEvent()) })
     act(() => useAuthStore.getState().setAuthenticated({ ...useAuthStore.getState().userData!, id: 'new-account' }))
+    act(() => result.current.setAddressMode('new'))
     act(() => { current = result.current.handleSubmit(mockSubmitEvent()) })
     expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2)
     const response = { orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test' }
@@ -143,7 +187,7 @@ describe('useCheckoutForm', () => {
     let complete!: (value: Awaited<ReturnType<typeof paymentApi.createCheckout>>) => void
 
     mockedPaymentApi.createCheckout.mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
-    const { result, unmount } = renderHook(() => useCheckoutForm())
+    const { result, unmount } = renderManualCheckout()
     let pending!: Promise<void>
 
     act(() => { pending = result.current.handleSubmit(mockSubmitEvent()) })
@@ -154,7 +198,7 @@ describe('useCheckoutForm', () => {
 
   it('does not create a checkout until the signed-in session is confirmed', async () => {
     useAuthStore.getState().setLoading()
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
     expect(mockedPaymentApi.createCheckout).not.toHaveBeenCalled()
@@ -169,7 +213,7 @@ describe('useCheckoutForm', () => {
       checkoutUrl: 'https://checkout.stripe.com/test',
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     act(() => {
       result.current.handleTurnstileVerify('turnstile-token')
@@ -188,7 +232,7 @@ describe('useCheckoutForm', () => {
   it('does not submit checkout when Turnstile is enabled and token is missing', async () => {
     mockCheckoutTurnstileEnabled = true
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -203,7 +247,7 @@ describe('useCheckoutForm', () => {
   it('clears missing Turnstile error after verification succeeds', async () => {
     mockCheckoutTurnstileEnabled = true
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -244,7 +288,7 @@ describe('useCheckoutForm', () => {
       isLoggedIn: true,
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -283,7 +327,7 @@ describe('useCheckoutForm', () => {
       isLoggedIn: true,
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -302,7 +346,7 @@ describe('useCheckoutForm', () => {
       checkoutUrl: 'https://checkout.stripe.com/test',
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -328,7 +372,7 @@ describe('useCheckoutForm', () => {
       }),
     )
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       void result.current.handleSubmit(mockSubmitEvent())
@@ -353,7 +397,7 @@ describe('useCheckoutForm', () => {
       checkoutUrl: 'https://checkout.stripe.com/test',
     })
 
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => {
       await result.current.handleSubmit(mockSubmitEvent())
@@ -371,7 +415,7 @@ describe('useCheckoutForm', () => {
     mockedPaymentApi.createCheckout.mockRejectedValueOnce(error).mockResolvedValueOnce({
       orderId: 'o1', stripeSessionId: 'cs_test', checkoutUrl: 'https://checkout.stripe.com/test',
     })
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
@@ -385,7 +429,7 @@ describe('useCheckoutForm', () => {
   it('keeps the same checkout key when only the verification token changes', async () => {
     mockCheckoutTurnstileEnabled = true
     mockedPaymentApi.createCheckout.mockRejectedValue(new Error('Response lost'))
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     act(() => result.current.handleTurnstileVerify('first-token'))
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
@@ -402,7 +446,7 @@ describe('useCheckoutForm', () => {
     mockedPaymentApi.createCheckout.mockRejectedValue(change === 'validation'
       ? new AxiosError('Expired session', undefined, undefined, undefined, { status: 400 } as never)
       : new Error('Response lost'))
-    const { result } = renderHook(() => useCheckoutForm())
+    const { result } = renderManualCheckout()
 
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
 
@@ -419,6 +463,10 @@ describe('useCheckoutForm', () => {
         })
       }
     })
+    if (change === 'account') {
+      expect(result.current.addressMode).toBe('loading')
+      act(() => result.current.setAddressMode('new'))
+    }
     await act(async () => { await result.current.handleSubmit(mockSubmitEvent()) })
 
     expect(mockedPaymentApi.createCheckout).toHaveBeenCalledTimes(2)

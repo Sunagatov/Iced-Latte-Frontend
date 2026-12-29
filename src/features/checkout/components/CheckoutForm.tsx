@@ -12,6 +12,7 @@ import Loader from '@/shared/ui/Loader'
 export default function CheckoutForm() {
   const {
     addressMode,
+    addressReady,
     canEditManualAddress,
     checkoutTurnstileEnabled,
     error,
@@ -125,7 +126,7 @@ export default function CheckoutForm() {
 
         <button
           type="submit"
-          disabled={loading || !hostedCheckoutEnabled}
+          disabled={loading || !hostedCheckoutEnabled || !addressReady}
           className="bg-brand-solid text-inverted hover:bg-brand-solid-hover mt-2 flex w-full items-center justify-center rounded-[48px] py-3.5 text-base font-semibold transition disabled:opacity-60"
         >
           {loading ? <Loader /> : 'Place order'}
