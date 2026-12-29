@@ -518,6 +518,11 @@ async function main() {
             await expect(confirmation).toHaveCount(0)
             await expect(cancelAction).toBeFocused()
             await expect.poll(() => orderPage.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
+            await cancelAction.click()
+            await expect(safeCancel).toBeFocused()
+            await orderPage.mouse.click(2, 2)
+            await expect(confirmation).toHaveCount(0)
+            await expect(cancelAction).toBeFocused()
             // This stack deliberately disables Stripe. Its real confirmation
             // route must show an unverified fallback, never invent payment.
             await orderPage.goto(`${config.url}/checkout/success?order_id=${localOrder.id}`)

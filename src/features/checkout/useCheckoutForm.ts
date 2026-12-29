@@ -72,11 +72,16 @@ function hasRequiredCheckoutFields(
   )
 }
 
-function getCheckoutPreflightError(hasItems: boolean, turnstileToken: string): string | null {
+function getCheckoutPreflightError(
+  hasItems: boolean,
+  turnstileToken: string,
+  addressReady: boolean,
+): string | null {
   if (!hostedCheckoutEnabled) return getCheckoutUnavailableMessage()
   if (!hasItems) return 'Your cart is empty. Add items before placing an order.'
   if (checkoutTurnstileEnabled && !turnstileToken)
     return 'Please complete verification before placing your order.'
+  if (!addressReady) return 'Please confirm your delivery address before placing an order.'
 
   return null
 }
@@ -166,16 +171,10 @@ export function useCheckoutForm() {
 
     setError('')
 
-    const preflightError = getCheckoutPreflightError(tempItems.length > 0, turnstileToken)
+    const preflightError = getCheckoutPreflightError(tempItems.length > 0, turnstileToken, addressReady)
 
     if (preflightError) {
       setError(preflightError)
-
-      return
-    }
-
-    if (!addressReady) {
-      setError('Please confirm your delivery address before placing an order.')
 
       return
     }

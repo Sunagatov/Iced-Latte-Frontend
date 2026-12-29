@@ -180,9 +180,10 @@ export function useOrderCardController({
       }
 
       const reason = refundReason.trim()
+      const refundRequest = reason ? { reason } : undefined
       const updated = action === 'cancel'
         ? await cancelOrder(order.id)
-        : await refundOrder(order.id, reason ? { reason } : undefined)
+        : await refundOrder(order.id, refundRequest)
 
       if (!current()) return
       setRefundReason('')

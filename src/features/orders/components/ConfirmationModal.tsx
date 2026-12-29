@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useEffectEvent, useId, useRef } from 'react'
 import type * as React from 'react'
 
 interface ConfirmationModalProps {
@@ -16,9 +16,9 @@ interface ConfirmationModalProps {
 }
 
 // Native dialogs isolate the page, but Chromium can still tab into browser chrome.
-function wrapTab(event: React.KeyboardEvent<HTMLDialogElement>) {
+function wrapTab(dialog: HTMLDialogElement, event: KeyboardEvent) {
   if (event.key !== 'Tab') return
-  const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+  const controls = dialog.querySelectorAll<HTMLElement>(
     'button:enabled, textarea:enabled, input:enabled, select:enabled, a[href], [tabindex="0"]',
   )
   const first = controls[0]
@@ -47,6 +47,10 @@ export default function ConfirmationModal({
   const titleId = useId()
   const messageId = useId()
 
+  const dismissBackdrop = useEffectEvent((event: MouseEvent) => {
+    if (event.target === event.currentTarget) onCancel()
+  })
+
   useEffect(() => {
     const dialog = dialogRef.current
 
@@ -54,11 +58,18 @@ export default function ConfirmationModal({
     const previousFocus = document.activeElement
     const previousOverflow = document.body.style.overflow
 
+    const handleKey = (event: KeyboardEvent) => wrapTab(dialog, event)
+
+    dialog.addEventListener('keydown', handleKey)
+    // Older browsers support showModal but lack native light dismissal.
+    if (!('closedBy' in dialog)) dialog.addEventListener('click', dismissBackdrop)
     dialog.showModal()
     document.body.style.overflow = 'hidden'
     cancelButtonRef.current?.focus()
 
     return () => {
+      dialog.removeEventListener('keydown', handleKey)
+      dialog.removeEventListener('click', dismissBackdrop)
       dialog.close()
       document.body.style.overflow = previousOverflow
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
@@ -79,13 +90,10 @@ export default function ConfirmationModal({
       aria-labelledby={titleId}
       aria-describedby={messageId}
       className="bg-primary m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 shadow-xl backdrop:bg-black/40"
-      onKeyDown={wrapTab}
+      closedby="any"
       onCancel={(event) => {
         event.preventDefault()
         onCancel()
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel()
       }}
     >
       <div className="p-6">
