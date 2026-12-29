@@ -219,6 +219,19 @@ oauthCode
 
 ---
 
+## Account changes and guest drafts
+
+Use the stable user ID for ownership. An email change must keep the same
+account, while a replacement account with a reused email gets a fresh scope.
+Profile edits, saved address reads and private review caches follow that scope.
+An ordinary token refresh preserves it.
+
+New pending guest cart and favourites merges and rejected drafts store the
+account ID when available. Check ownership before retrying. Legacy drafts that
+only contain an email still use that email and retain their original pending
+request key. Those records cannot distinguish a reused address from its former
+owner. Never use browser storage as server-side authorization.
+
 ## 🚪 Logout Flow
 
 ```text

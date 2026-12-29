@@ -1,20 +1,19 @@
+import type { GuestDraftOwner } from '@/features/session/guestDraftOwner'
 import type { FavoriteProduct } from '@/features/favorites/favoritesTypes'
 import type { AuthStatus } from '@/shared/auth/sessionStatus'
 
 export type FavStatus = 'idle' | 'syncing' | 'ready' | 'error'
 
 export type FavStoreSlice = {
-  guestConflict: {
+  guestConflict: (GuestDraftOwner & {
     productIds: string[]
     message: string
-    accountEmail?: string | null
     names?: Record<string, string>
-  } | null
-  pendingSync: {
+  }) | null
+  pendingSync: (GuestDraftOwner & {
     productIds: string[]
-    accountEmail: string | null
     key?: string
-  } | null
+  }) | null
   favouriteIds: string[]
   favourites: FavoriteProduct[]
   isSync: boolean

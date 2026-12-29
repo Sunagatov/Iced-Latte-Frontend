@@ -1,5 +1,6 @@
+import { captureAccountScope } from '@/features/auth/accountScope'
+import { guestDraftOwner, ownsGuestDraft } from '@/features/session/guestDraftOwner'
 import type { AuthStatus } from '@/features/auth/public'
-import { useAuthStore } from '@/features/auth/store'
 import { isSyncRejected } from '@/features/session/syncCommands'
 import { fetchCart } from '@/features/cart/cartApi'
 import {
@@ -74,9 +75,8 @@ export async function syncCartStoreWithSession(
 
   if (get().pendingMerge || (!get().isSync && get().itemsIds.length > 0)) {
     const pending = get().pendingMerge
-    const accountEmail = useAuthStore.getState().userData?.email ?? null
 
-    if (pending && pending.accountEmail !== accountEmail) {
+    if (pending && !ownsGuestDraft(pending)) {
       set({ pendingMerge: null, isSync: true })
       await get().hydrate(signal, authStatus)
 
@@ -97,13 +97,16 @@ export async function syncCartStoreWithSession(
       const merge = pending ?? {
         key: crypto.randomUUID(),
         items: guestItems,
-        accountEmail,
+        ...guestDraftOwner(),
       }
+
+      const account = captureAccountScope()
 
       set({ pendingMerge: merge })
       try {
         await mergeGuestCartIntoBackend(set, guestItems, signal, merge.key)
       } catch (error) {
+        if (signal?.aborted || !account.isCurrent()) return
         if (!isSyncRejected(error)) throw error
         set({
           pendingMerge: null,
@@ -111,7 +114,7 @@ export async function syncCartStoreWithSession(
             items: guestItems,
             message: error.message,
             names,
-            accountEmail,
+            ...guestDraftOwner(),
           },
           isSync: true,
         })

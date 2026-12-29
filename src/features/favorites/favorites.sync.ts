@@ -1,5 +1,5 @@
+import { guestDraftOwner, ownsGuestDraft } from '@/features/session/guestDraftOwner'
 import type { AuthStatus } from '@/features/auth/public'
-import { useAuthStore } from '@/features/auth/store'
 import { isSyncRejected } from '@/features/session/syncCommands'
 import { captureAccountScope } from '@/features/auth/accountScope'
 import {
@@ -114,9 +114,8 @@ export async function syncFavouritesStoreWithSession(
 
   if (get().pendingSync || (!get().isSync && favouriteIds.length > 0)) {
     const pending = get().pendingSync
-    const accountEmail = useAuthStore.getState().userData?.email ?? null
 
-    if (pending && pending.accountEmail !== accountEmail) {
+    if (pending && !ownsGuestDraft(pending)) {
       set({ pendingSync: null, isSync: true })
       await get().hydrate(signal, authStatus)
 
@@ -127,7 +126,7 @@ export async function syncFavouritesStoreWithSession(
         pendingSync: {
           key: crypto.randomUUID(),
           productIds: favouriteIds,
-          accountEmail,
+          ...guestDraftOwner(),
         },
       })
     await syncGuestFavouritesIntoBackend(set, get, signal)
@@ -196,7 +195,7 @@ async function syncGuestFavouritesIntoBackend(
           productIds,
           message: err.message,
           names,
-          accountEmail: useAuthStore.getState().userData?.email ?? null,
+          ...guestDraftOwner(),
         },
         isSync: true,
       })

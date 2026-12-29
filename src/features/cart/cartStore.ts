@@ -1,3 +1,4 @@
+import { guestDraftOwner, ownsGuestDraft } from '@/features/session/guestDraftOwner'
 import { create, type StateCreator } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { accountIdentity, useAuthStore } from '@/features/auth/store'
@@ -120,12 +121,12 @@ const createCartSlice: StateCreator<CartSliceStore, [], [], CartSliceStore> = (
     retryGuestDraft: async () => {
       const draft = get().guestConflict
 
-      if (!draft) return
+      if (!draft || !ownsGuestDraft(draft)) return
       set({
         pendingMerge: {
           key: crypto.randomUUID(),
           items: draft.items,
-          accountEmail: useAuthStore.getState().userData?.email ?? null,
+          ...guestDraftOwner(),
         },
       })
       await get().syncSession()
@@ -245,9 +246,7 @@ const createCartSlice: StateCreator<CartSliceStore, [], [], CartSliceStore> = (
       sync.reset()
       const current = get()
       const ownsMerge =
-        !current.pendingMerge ||
-        current.pendingMerge.accountEmail ===
-          (useAuthStore.getState().userData?.email ?? null)
+        !current.pendingMerge || ownsGuestDraft(current.pendingMerge)
       const guest =
         preserveGuest && ownsMerge && (!current.isSync || current.pendingMerge)
           ? current
@@ -256,9 +255,7 @@ const createCartSlice: StateCreator<CartSliceStore, [], [], CartSliceStore> = (
       set({
         count: guest.count,
         guestConflict:
-          preserveGuest &&
-          current.guestConflict?.accountEmail ===
-            useAuthStore.getState().userData?.email
+          preserveGuest && current.guestConflict && ownsGuestDraft(current.guestConflict)
             ? current.guestConflict
             : null,
         pendingMerge: guest.pendingMerge,

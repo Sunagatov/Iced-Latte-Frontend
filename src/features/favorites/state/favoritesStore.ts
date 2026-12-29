@@ -1,3 +1,4 @@
+import { guestDraftOwner, ownsGuestDraft } from '@/features/session/guestDraftOwner'
 import { create, type StateCreator } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { accountIdentity, useAuthStore } from '@/features/auth/store'
@@ -80,12 +81,12 @@ const createFavSlice: StateCreator<FavStoreState, [], [], FavStoreState> = (
     retryGuestDraft: async () => {
       const draft = get().guestConflict
 
-      if (!draft) return
+      if (!draft || !ownsGuestDraft(draft)) return
       set({
         pendingSync: {
           key: crypto.randomUUID(),
           productIds: draft.productIds,
-          accountEmail: useAuthStore.getState().userData?.email ?? null,
+          ...guestDraftOwner(),
         },
       })
       await get().syncSession()
@@ -144,9 +145,7 @@ const createFavSlice: StateCreator<FavStoreState, [], [], FavStoreState> = (
       sync.reset()
       const current = get()
       const ownsSync =
-        !current.pendingSync ||
-        current.pendingSync.accountEmail ===
-          (useAuthStore.getState().userData?.email ?? null)
+        !current.pendingSync || ownsGuestDraft(current.pendingSync)
       const guest =
         preserveGuest && ownsSync && (!current.isSync || current.pendingSync)
           ? current
@@ -155,9 +154,7 @@ const createFavSlice: StateCreator<FavStoreState, [], [], FavStoreState> = (
       set({
         favouriteIds: guest.favouriteIds,
         guestConflict:
-          preserveGuest &&
-          current.guestConflict?.accountEmail ===
-            useAuthStore.getState().userData?.email
+          preserveGuest && current.guestConflict && ownsGuestDraft(current.guestConflict)
             ? current.guestConflict
             : null,
         pendingSync: guest.pendingSync,

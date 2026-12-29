@@ -1,3 +1,4 @@
+import type { GuestDraftOwner } from '@/features/session/guestDraftOwner'
 import type { ICartItem, ICartPushItem } from '@/features/cart/cartTypes'
 import type { AuthStatus } from '@/shared/auth/sessionStatus'
 import { getUserMessage } from '@/shared/utils/errorMessages'
@@ -9,17 +10,15 @@ import {
 type CartStatus = 'idle' | 'loading' | 'syncing' | 'ready' | 'error'
 
 export type CartStoreState = {
-  guestConflict: {
+  guestConflict: (GuestDraftOwner & {
     items: ICartPushItem[]
     message: string
-    accountEmail?: string | null
     names?: Record<string, string>
-  } | null
-  pendingMerge: {
+  }) | null
+  pendingMerge: (GuestDraftOwner & {
     key: string
     items: ICartPushItem[]
-    accountEmail: string | null
-  } | null
+  }) | null
   count: number
   isSync: boolean
   itemsIds: ICartPushItem[]

@@ -223,6 +223,62 @@ test('rejected guest favourites can be discarded without removing account favour
   expect(favApi.removeFavourite).toHaveBeenCalledTimes(1)
 })
 
+test('a lost guest merge belongs to the account ID even when its email is reused', async () => {
+  const user = { email: 'same@example.invalid', firstName: 'Test', lastName: 'User', address: {} }
+
+  useAuthStore.getState().setAuthenticated({ ...user, id: 'original' })
+  seedCart()
+  useCartStore.setState({ isSync: false })
+  seedFav([B], false)
+  jest.mocked(cartApi.mergeCarts).mockRejectedValueOnce(new Error('Connection lost'))
+  jest.mocked(favApi.syncFavourites).mockRejectedValueOnce(new Error('Connection lost'))
+  await expect(useCartStore.getState().syncSession()).rejects.toThrow()
+  await useFavouritesStore.getState().syncSession()
+  const cartPending = useCartStore.getState().pendingMerge
+  const favPending = useFavouritesStore.getState().pendingSync
+
+  expect(cartPending?.key).toBeTruthy()
+  expect(favPending?.key).toBeTruthy()
+  useCartStore.getState().resetCart(true)
+  useFavouritesStore.getState().resetFav(true)
+  expect(useCartStore.getState().pendingMerge).toEqual(cartPending)
+  expect(useFavouritesStore.getState().pendingSync).toEqual(favPending)
+
+  useAuthStore.getState().setAuthenticated({ ...user, id: 'replacement' })
+  useCartStore.getState().resetCart(true)
+  useFavouritesStore.getState().resetFav(true)
+  expect(useCartStore.getState().pendingMerge).toBeNull()
+  expect(useFavouritesStore.getState().pendingSync).toBeNull()
+  expect(JSON.stringify([cartPending, favPending])).not.toContain(user.email)
+})
+
+test('rejected guest drafts cannot be claimed by a replacement account', async () => {
+  const user = { email: 'same@example.invalid', firstName: 'Test', lastName: 'User', address: {} }
+
+  useAuthStore.getState().setAuthenticated({ ...user, id: 'original' })
+  seedCart()
+  useCartStore.setState({ isSync: false })
+  seedFav([B], false)
+  jest.mocked(cartApi.mergeCarts).mockRejectedValueOnce(rejected('Cart full'))
+  jest.mocked(favApi.syncFavourites).mockRejectedValueOnce(rejected('Favourites full'))
+  jest.mocked(cartApi.fetchCart).mockResolvedValueOnce(cart([]))
+  jest.mocked(favApi.fetchFavourites).mockResolvedValueOnce([])
+  await useCartStore.getState().syncSession()
+  await useFavouritesStore.getState().syncSession()
+  expect(useCartStore.getState().guestConflict).toBeTruthy()
+  expect(useFavouritesStore.getState().guestConflict).toBeTruthy()
+
+  useAuthStore.getState().setAuthenticated({ ...user, id: 'replacement' })
+  await useCartStore.getState().retryGuestDraft()
+  await useFavouritesStore.getState().retryGuestDraft()
+  expect(cartApi.mergeCarts).toHaveBeenCalledTimes(1)
+  expect(favApi.syncFavourites).toHaveBeenCalledTimes(1)
+  useCartStore.getState().resetCart(true)
+  useFavouritesStore.getState().resetFav(true)
+  expect(useCartStore.getState().guestConflict).toBeNull()
+  expect(useFavouritesStore.getState().guestConflict).toBeNull()
+})
+
 test('same-account bootstrap retains a rejected guest draft, but another account cannot inherit it', () => {
   const accountEmail = 'a@example.invalid'
 
