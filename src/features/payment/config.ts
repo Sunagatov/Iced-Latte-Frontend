@@ -31,6 +31,10 @@ export function getCheckoutErrorMessage(error: unknown): string {
     return 'Checkout is currently unavailable. Please try again later.'
   }
 
+  if (status === 409) {
+    return 'Check your order history before trying again. Your payment may still be processing.'
+  }
+
   if (fieldErrors && fieldErrors.length > 0) {
     return fieldErrors.map(({ message }) => message).join(' ')
   }

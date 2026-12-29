@@ -115,7 +115,7 @@ export default function CheckoutForm() {
           />
         )}
 
-        {error && <p className="text-negative text-sm">{error}</p>}
+        {error && <p role="alert" className="text-negative text-sm">{error}</p>}
 
         {!hostedCheckoutEnabled && (
           <p className="text-secondary text-sm">

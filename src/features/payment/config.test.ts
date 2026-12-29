@@ -114,6 +114,15 @@ describe('payment config', () => {
     }))).toBe('Checkout is currently unavailable. Please try again later.')
   })
 
+  it('directs a checkout conflict to order history without claiming payment or exposing details', async () => {
+    process.env = { ...originalEnv, NEXT_PUBLIC_STRIPE_ENABLED: 'true' }
+    const { getCheckoutErrorMessage } = await import('@/features/payment/config')
+
+    expect(getCheckoutErrorMessage(makeAxiosError(409, {
+      detail: 'private provider details',
+    }))).toBe('Check your order history before trying again. Your payment may still be processing.')
+  })
+
   it('getCheckoutErrorMessage surfaces validation field messages', async () => {
     process.env = { ...originalEnv, NEXT_PUBLIC_STRIPE_ENABLED: 'true' }
     const { getCheckoutErrorMessage } = await import('@/features/payment/config')

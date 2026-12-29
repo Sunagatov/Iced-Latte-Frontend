@@ -362,10 +362,10 @@ describe('useCheckoutForm', () => {
     expect(useCartStore.getState().count).toBe(1)
   })
 
-  it.each(['network', 'server'])('reuses the checkout key after an uncertain %s failure', async (failure) => {
+  it.each(['network', 'server', 'conflict'])('reuses the checkout key after an uncertain %s failure', async (failure) => {
     const error = failure === 'network' ? new Error('Response lost') : new AxiosError(
-      'Server error', undefined, undefined, undefined,
-      { status: 500 } as never,
+      'Checkout failed', undefined, undefined, undefined,
+      { status: failure === 'conflict' ? 409 : 500 } as never,
     )
 
     mockedPaymentApi.createCheckout.mockRejectedValueOnce(error).mockResolvedValueOnce({
