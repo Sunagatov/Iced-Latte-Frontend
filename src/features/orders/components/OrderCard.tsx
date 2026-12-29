@@ -26,7 +26,6 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
   const {
     actionError,
     actionLoading,
-    actionMessage,
     closeRefundModal,
     detail,
     displayStatus,
@@ -126,10 +125,6 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
                   </div>
                 )}
 
-                {actionMessage && (
-                  <p className="text-positive text-xs">{actionMessage}</p>
-                )}
-
                 <div className="mt-3 flex flex-wrap gap-2">
                   {detail.canCancel && (
                     <ActionButton
@@ -202,6 +197,8 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
           <textarea
             value={refundReason}
             onChange={(e) => setRefundReason(e.target.value)}
+            aria-label="Reason for refund"
+            maxLength={500}
             placeholder="Reason for refund..."
             rows={3}
             className="bg-secondary text-primary placeholder:text-disabled mt-3 w-full rounded-lg border border-black/10 px-3 py-2 text-sm outline-none focus:border-orange-400"

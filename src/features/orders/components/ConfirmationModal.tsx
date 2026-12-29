@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef } from 'react'
 import type * as React from 'react'
-import { useOnClickOutside } from 'usehooks-ts'
 
 interface ConfirmationModalProps {
   title: string
@@ -16,6 +15,23 @@ interface ConfirmationModalProps {
   children?: React.ReactNode
 }
 
+// Native dialogs isolate the page, but Chromium can still tab into browser chrome.
+function wrapTab(event: React.KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab') return
+  const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+    'button:enabled, textarea:enabled, input:enabled, select:enabled, a[href], [tabindex="0"]',
+  )
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+
+  if (event.target === (event.shiftKey ? first : last)) {
+    event.preventDefault()
+    const next = event.shiftKey ? last : first
+
+    next.focus()
+  }
+}
+
 export default function ConfirmationModal({
   title,
   message,
@@ -26,51 +42,28 @@ export default function ConfirmationModal({
   onCancel,
   children,
 }: Readonly<ConfirmationModalProps>) {
-  const panelRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
-  const onCancelRef = useRef(onCancel)
   const titleId = useId()
-
-  useEffect(() => { onCancelRef.current = onCancel }, [onCancel])
-
-  useOnClickOutside(panelRef as React.RefObject<HTMLDivElement>, onCancel)
+  const messageId = useId()
 
   useEffect(() => {
-    const previousFocus = document.activeElement as HTMLElement | null
-    const previousOverflow = document.body.style.overflow
-    const panel = panelRef.current
+    const dialog = dialogRef.current
 
+    if (!dialog) return
+    const previousFocus = document.activeElement
+    const previousOverflow = document.body.style.overflow
+
+    dialog.showModal()
     document.body.style.overflow = 'hidden'
     cancelButtonRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        onCancelRef.current()
-      } else if (e.key === 'Tab') {
-        const controls = Array.from(panel?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
-        ) ?? [])
-        const first = controls[0]
-        const last = controls.at(-1)
-        const outside = !panel?.contains(document.activeElement)
-
-        if (e.shiftKey && (document.activeElement === first || outside)) {
-          e.preventDefault()
-          last?.focus()
-        } else if (!e.shiftKey && (document.activeElement === last || outside)) {
-          e.preventDefault()
-          first?.focus()
-        }
-      }
-    }
-
-    document.addEventListener('keydown', onKey)
 
     return () => {
-      document.removeEventListener('keydown', onKey)
+      dialog.close()
       document.body.style.overflow = previousOverflow
-      if (previousFocus?.isConnected) previousFocus.focus()
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus()
+      }
     }
   }, [])
 
@@ -81,18 +74,25 @@ export default function ConfirmationModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="bg-primary mx-4 w-full max-w-sm rounded-2xl p-6 shadow-xl"
-      >
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      aria-describedby={messageId}
+      className="bg-primary m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 shadow-xl backdrop:bg-black/40"
+      onKeyDown={wrapTab}
+      onCancel={(event) => {
+        event.preventDefault()
+        onCancel()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+    >
+      <div className="p-6">
         <h2 id={titleId} className="text-primary text-lg font-semibold">
           {title}
         </h2>
-        <p className="text-secondary mt-2 text-sm">{message}</p>
+        <p id={messageId} className="text-secondary mt-2 text-sm">{message}</p>
         {children}
         <div className="mt-5 flex justify-end gap-3">
           <button
@@ -112,6 +112,6 @@ export default function ConfirmationModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

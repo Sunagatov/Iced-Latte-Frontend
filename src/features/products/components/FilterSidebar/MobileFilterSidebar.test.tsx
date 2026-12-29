@@ -2,20 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import MobileFilterSidebar from './MobileFilterSidebar'
 
 describe('MobileFilterSidebar', () => {
-  const showModal = jest.fn(function(this: HTMLDialogElement) {
-    this.open = true
-  })
-  const close = jest.fn(function(this: HTMLDialogElement) {
-    this.open = false
-  })
+  const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal')
+  const close = jest.spyOn(HTMLDialogElement.prototype, 'close')
 
-  beforeEach(() => {
-    jest.clearAllMocks()
-    Object.defineProperties(HTMLDialogElement.prototype, {
-      showModal: { configurable: true, value: showModal },
-      close: { configurable: true, value: close },
-    })
-  })
+  beforeEach(() => jest.clearAllMocks())
+  afterAll(() => jest.restoreAllMocks())
 
   function renderSidebar() {
     const onClose = jest.fn()

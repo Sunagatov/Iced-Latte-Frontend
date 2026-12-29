@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'react-toastify'
 import { useRouter } from 'next/navigation'
 import { useCartStore } from '@/features/cart/public'
 import {
@@ -34,7 +35,7 @@ export function useOrderCardController({
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
   const [actionError, setActionError] = useState('')
-  const [actionMessage, setActionMessage] = useState('')
+  const actionPending = useRef(false)
   const [modal, setModal] = useState<OrderActionModal>(null)
   const [refundReason, setRefundReason] = useState('')
   const hydrateCart = useCartStore((state) => state.hydrate)
@@ -58,7 +59,7 @@ export function useOrderCardController({
     setLoadingDetail(false)
     setActionLoading(false)
     setActionError('')
-    setActionMessage('')
+    actionPending.current = false
     setModal(null)
     setRefundReason('')
   }, [accountKey])
@@ -72,6 +73,7 @@ export function useOrderCardController({
       setLoadingDetail(false)
       setExpanded(false)
       setModal(null)
+      setRefundReason('')
     }
   }, [order.status])
 
@@ -132,87 +134,75 @@ export function useOrderCardController({
     if (!detail) await retryDetail()
   }, [expanded, detail, retryDetail])
 
-  const handleCancel = async () => {
-    const current = captureAction()
+  async function finishReorder(current: () => boolean) {
+    const { addedItems, unavailableItems } = await reorderOrder(order.id)
 
-    setModal(null)
-    setActionLoading(true)
-    setActionError('')
-    setActionMessage('')
-    try {
-      const updated = await cancelOrder(order.id)
-
-      if (!current()) return
-      setDetail(updated)
-      onStatusChange?.()
-    } catch {
-      if (current()) setActionError('Could not cancel order.')
-    } finally {
-      if (current()) setActionLoading(false)
-    }
-  }
-
-  const handleRefund = async () => {
-    const current = captureAction()
-    const reason = refundReason.trim() || undefined
-
-    setModal(null)
-    setRefundReason('')
-    setActionLoading(true)
-    setActionError('')
-    setActionMessage('')
-    try {
-      const updated = await refundOrder(
-        order.id,
-        reason ? { reason } : undefined,
-      )
-
-      if (!current()) return
-      setDetail(updated)
-      onStatusChange?.()
-    } catch {
-      if (current()) setActionError('Could not request refund.')
-    } finally {
-      if (current()) setActionLoading(false)
-    }
-  }
-
-  const handleReorder = async () => {
-    const current = captureAction()
-
-    setActionLoading(true)
-    setActionError('')
-    setActionMessage('')
-    let msg = ''
-
-    try {
-      const result = await reorderOrder(order.id)
-
-      if (!current()) return
-      msg =
-        result.unavailableItems.length > 0
-          ? `${result.addedItems} items added. ${result.unavailableItems.length} unavailable.`
-          : `${result.addedItems} items added to cart.`
-    } catch {
-      if (current()) {
-        setActionError('Could not re-order.')
-        setActionLoading(false)
-      }
+    if (!current()) return
+    if (!addedItems) {
+      setActionError('No items were added. Check product availability before trying again.')
 
       return
     }
 
+    // The write succeeded. A failed read must never prompt a second addition.
+    let refreshFailed = false
+
     try {
       await hydrateCart()
+      refreshFailed = useCartStore.getState().status === 'error'
     } catch {
-      if (current()) setActionError('Items were added, but the cart could not refresh.')
-    } finally {
-      if (current()) setActionLoading(false)
+      refreshFailed = true
     }
-
     if (!current()) return
-    setActionMessage(msg)
+
+    const unavailable = unavailableItems.length ? ` ${unavailableItems.length} unavailable.` : ''
+    const summary = `${addedItems} ${addedItems === 1 ? 'item' : 'items'} added.${unavailable}`
+
+    if (refreshFailed) toast.warning(`${summary} Refresh the cart to see your items.`)
+    else if (unavailable) toast.info(summary)
     router.push(ROUTES.cart)
+  }
+
+  async function runAction(action: 'cancel' | 'refund' | 'reorder') {
+    // Guard same-tick submissions before React disables the buttons.
+    if (actionPending.current) return
+    const current = captureAction()
+
+    actionPending.current = true
+    setModal(null)
+    setActionLoading(true)
+    setActionError('')
+    try {
+      if (action === 'reorder') {
+        await finishReorder(current)
+
+        return
+      }
+
+      const reason = refundReason.trim()
+      const updated = action === 'cancel'
+        ? await cancelOrder(order.id)
+        : await refundOrder(order.id, reason ? { reason } : undefined)
+
+      if (!current()) return
+      setRefundReason('')
+      setDetail(updated)
+      onStatusChange?.()
+    } catch {
+      if (!current()) return
+      const messages = {
+        cancel: 'Could not cancel order.',
+        refund: 'Could not request refund.',
+        reorder: 'Could not confirm the added items. Check your cart before trying again.',
+      }
+
+      setActionError(messages[action])
+    } finally {
+      if (current()) {
+        actionPending.current = false
+        setActionLoading(false)
+      }
+    }
   }
 
   const closeRefundModal = () => {
@@ -223,14 +213,13 @@ export function useOrderCardController({
   return {
     actionError,
     actionLoading,
-    actionMessage,
     closeRefundModal,
     detail,
     displayStatus: detail?.status ?? order.status,
     expanded,
-    handleCancel,
-    handleRefund,
-    handleReorder,
+    handleCancel: () => runAction('cancel'),
+    handleRefund: () => runAction('refund'),
+    handleReorder: () => runAction('reorder'),
     handleToggle,
     loadingDetail,
     modal,

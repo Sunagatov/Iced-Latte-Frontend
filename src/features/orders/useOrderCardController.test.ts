@@ -73,3 +73,16 @@ test('does not navigate when an in-flight reorder completes after unmount', asyn
   await act(async () => { complete({ addedItems: 1, unavailableItems: [] }); await pending })
   expect(push).not.toHaveBeenCalled()
 })
+
+test('two invocations before React renders send only one cart addition', async () => {
+  const order = { id: 'order-a', status: 'PAID', createdAt: '', itemsQuantity: 1, itemsTotalPrice: 3 } as const
+  const reorder = jest.mocked(orders.reorderOrder)
+
+  reorder.mockClear().mockResolvedValue({ addedItems: 0, unavailableItems: [] })
+  const { result } = renderHook(() => useOrderCardController({ order }))
+
+  await act(async () => {
+    await Promise.all([result.current.handleReorder(), result.current.handleReorder()])
+  })
+  expect(reorder).toHaveBeenCalledTimes(1)
+})
