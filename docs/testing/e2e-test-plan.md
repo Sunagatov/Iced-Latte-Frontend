@@ -81,7 +81,8 @@ These should stay covered before releases.
 
 ### Catalog and product detail
 
-- home/catalog loads products
+- home/catalog loads products without fetching detail pages for every visible link or attempting a guest session refresh
+- a product detail rate limit shows a retry hint and a link back to the catalogue. Check in a production build with local 429 fixtures, since development mode skips automatic link prefetching
 - search/filter/sort changes visible products
 - product card links to detail page
 - product detail page renders product data

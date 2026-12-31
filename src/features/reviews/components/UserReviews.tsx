@@ -58,6 +58,7 @@ export default function UserReviews() {
         >
           <div className="mb-3">
             <Link
+              prefetch={false}
               href={ROUTES.product(review.productId)}
               className="text-brand text-xs font-medium hover:underline"
             >

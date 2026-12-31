@@ -94,6 +94,7 @@ export default function OrderCard({ order, onStatusChange }: Readonly<OrderCardP
                   >
                     <div className="min-w-0">
                       <Link
+                        prefetch={false}
                         href={ROUTES.product(item.productId)}
                         data-testid="order-product-link"
                         className="text-primary hover:text-brand block truncate text-sm font-medium"

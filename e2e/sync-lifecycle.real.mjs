@@ -35,6 +35,8 @@ async function checkGuestCatalog(browser, baseURL) {
   const page = await context.newPage()
   const errors = []
   let attempts = 0
+  let speculativeDetails = 0
+  let guestRefreshes = 0
   page.setDefaultTimeout(pageTimeout)
   page.on('pageerror', (error) => errors.push(error.message))
 
@@ -42,6 +44,8 @@ async function checkGuestCatalog(browser, baseURL) {
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
       if (url.hostname !== '127.0.0.1') return route.abort()
+      if (url.pathname.startsWith('/product/')) speculativeDetails++
+      if (url.pathname === '/api/proxy/auth/refresh') guestRefreshes++
       if (url.pathname === '/api/proxy/products'
         && url.searchParams.get('keyword') === 'Nitro'
         && url.searchParams.get('page') === '0'
@@ -85,6 +89,8 @@ async function checkGuestCatalog(browser, baseURL) {
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(cards.first()).toContainText('Nitro')
     expect(attempts).toBe(2)
+    expect(speculativeDetails).toBe(0)
+    expect(guestRefreshes).toBe(0)
     expect(errors).toEqual([])
   } finally {
     await context.close()

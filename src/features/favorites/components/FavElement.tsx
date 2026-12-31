@@ -48,6 +48,7 @@ export default function FavElement({
       <div className="group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-sm">
         <Link
           className="relative block bg-[#F8F7F4] p-4"
+          prefetch={false}
           href={ROUTES.product(product.id)}
         >
           <div className="relative h-[160px] w-full">
@@ -75,7 +76,7 @@ export default function FavElement({
               {product.brandName}
             </p>
           )}
-          <Link href={ROUTES.product(product.id)}>
+          <Link prefetch={false} href={ROUTES.product(product.id)}>
             <p className="mt-0.5 line-clamp-2 text-sm leading-snug font-semibold text-black/80 hover:text-brand">
               {product.name}
             </p>
@@ -109,7 +110,7 @@ export default function FavElement({
       className="group flex overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-sm transition-shadow hover:shadow-md"
       data-testid="fav-element"
     >
-      <Link className="shrink-0" href={ROUTES.product(product.id)}>
+      <Link className="shrink-0" prefetch={false} href={ROUTES.product(product.id)}>
         <div className="flex h-full w-[140px] items-center justify-center overflow-hidden bg-[#F8F7F4] p-3">
           <div className="relative h-[120px] w-full">
             <ProductImage
@@ -132,7 +133,7 @@ export default function FavElement({
                 {product.brandName}
               </p>
             )}
-            <Link href={ROUTES.product(product.id)}>
+            <Link prefetch={false} href={ROUTES.product(product.id)}>
               <p className="mt-0.5 text-base font-bold text-black/80 hover:text-brand">
                 {product.name}
               </p>

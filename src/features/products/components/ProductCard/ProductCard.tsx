@@ -49,7 +49,7 @@ export default memo(function ProductCard({
     >
       <div className="relative">
         <div className="relative aspect-[4/5] w-full overflow-hidden">
-          <Link href={ROUTES.product(id)} className="relative block h-full w-full">
+          <Link prefetch={false} href={ROUTES.product(id)} className="relative block h-full w-full">
             <ProductImage
               productFileUrl={productFileUrl}
               alt={name}
@@ -91,7 +91,7 @@ export default memo(function ProductCard({
         </button>
       </div>
 
-      <Link href={ROUTES.product(id)} className="flex flex-1 flex-col">
+      <Link prefetch={false} href={ROUTES.product(id)} className="flex flex-1 flex-col">
         <div className="flex flex-1 flex-col gap-1 px-4 pt-3 pb-2">
           <h2 className="text-primary line-clamp-2 text-sm leading-snug font-semibold">
             {name}

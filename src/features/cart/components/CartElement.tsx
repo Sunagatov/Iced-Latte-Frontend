@@ -39,7 +39,7 @@ export default function CartElement({
       className="group rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
     >
       <div className="flex flex-col gap-4 sm:flex-row">
-        <Link href={ROUTES.product(productInfo.id)} className="shrink-0">
+        <Link prefetch={false} href={ROUTES.product(productInfo.id)} className="shrink-0">
           <div className="relative h-[112px] w-full overflow-hidden rounded-xl bg-[#F8F7F4] sm:h-[100px] sm:w-[100px]">
             <ProductImage
               productFileUrl={productInfo.productFileUrl}
@@ -54,7 +54,7 @@ export default function CartElement({
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <Link href={ROUTES.product(productInfo.id)}>
+              <Link prefetch={false} href={ROUTES.product(productInfo.id)}>
                 <h2 className="line-clamp-2 text-[15px] leading-snug font-semibold text-black/80 transition-colors hover:text-brand">
                   {productInfo.name}
                 </h2>
