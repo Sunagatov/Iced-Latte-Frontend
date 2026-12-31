@@ -9,6 +9,7 @@ import {
 import {
   type FavStoreGet,
   type FavStoreSet,
+  mergeGuestFavourites,
   normalizeFavouriteIds,
   normalizeProducts,
 } from '@/features/favorites/state/favoritesStore.utils'
@@ -56,22 +57,20 @@ export async function hydrateFavouritesStore(
     const requestedIds = new Set(favouriteIds)
     const incoming = normalizeProducts(products)
     const loadedIds = new Set(incoming.map((product) => product.id))
-    const currentIds = normalizeFavouriteIds(get().favouriteIds).filter(
-      (id) => !requestedIds.has(id) || loadedIds.has(id),
-    )
-    const byId = new Map(
-      get().favourites.map((product) => [product.id, product]),
-    )
 
-    incoming.forEach((product) => byId.set(product.id, product))
-    set({
-      favouriteIds: currentIds,
-      favourites: currentIds.flatMap((id) => {
-        const product = byId.get(id)
+    set((state) => {
+      const currentIds = normalizeFavouriteIds(state.favouriteIds).filter(
+        (id) => !requestedIds.has(id) || loadedIds.has(id),
+      )
 
-        return product ? [product] : []
-      }),
-      status: 'ready',
+      return {
+        favouriteIds: currentIds,
+        favourites: mergeGuestFavourites(
+          { favouriteIds: currentIds, favourites: state.favourites },
+          incoming,
+        ),
+        status: 'ready',
+      }
     })
   } catch (err) {
     if (isAbortError(err) || !account.isCurrent()) {

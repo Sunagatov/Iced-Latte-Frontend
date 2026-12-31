@@ -6,9 +6,9 @@ import {
   clearPendingFavourite,
   type FavStoreGet,
   type FavStoreSet,
+  mergeGuestFavourites,
   normalizeFavouriteIds,
   normalizeProducts,
-  restoreRemovedFavourite,
   setPendingFavourite,
 } from '@/features/favorites/state/favoritesStore.utils'
 import { getProductByIds } from '@/features/products/api'
@@ -28,21 +28,25 @@ export async function toggleFavouriteInStore(
     return
   }
 
-  const { pendingIds, favouriteIds, favourites } = get()
+  const { pendingIds, favouriteIds } = get()
 
   if (pendingIds.has(normalizedProductId)) {
     return
   }
 
   const normalizedFavouriteIds = normalizeFavouriteIds(favouriteIds)
-  const wasAdded = !normalizedFavouriteIds.includes(normalizedProductId)
-  const previousProduct =
-    favourites.find((product) => product.id === normalizedProductId) ?? null
+  const adding = !normalizedFavouriteIds.includes(normalizedProductId)
+
+  if (!isAuthenticated && !adding) {
+    removeGuestFavourite(set, normalizedProductId)
+
+    return
+  }
 
   setPendingFavourite(set, normalizedProductId)
   if (isAuthenticated) {
     try {
-      if (wasAdded) await syncFavourites({ productIds: [normalizedProductId] })
+      if (adding) await syncFavourites({ productIds: [normalizedProductId] })
       else await removeFavourite(normalizedProductId)
     } catch (error) {
       if (account.isCurrent()) {
@@ -55,71 +59,29 @@ export async function toggleFavouriteInStore(
 
     return
   }
-  set((state) =>
-    wasAdded
-      ? {
-        isSync: isAuthenticated || state.isSync,
-        favouriteIds: normalizeFavouriteIds([
-          ...state.favouriteIds,
-          normalizedProductId,
-        ]),
-      }
-      : {
-        isSync: isAuthenticated || state.isSync,
-        favouriteIds: normalizeFavouriteIds(state.favouriteIds).filter(
-          (id) => id !== normalizedProductId,
-        ),
-        favourites: state.favourites.filter(
-          (product) => product.id !== normalizedProductId,
-        ),
-      },
-  )
 
+  set({ favouriteIds: [...normalizedFavouriteIds, normalizedProductId] })
   try {
-    if (wasAdded) {
-      const products = await getProductByIds(
-        normalizeFavouriteIds(get().favouriteIds),
-      )
-
-      const currentIds = new Set(get().favouriteIds)
-      const byId = new Map(
-        get().favourites.map((product) => [product.id, product]),
-      )
-
-      normalizeProducts(products).forEach((product) =>
-        byId.set(product.id, product),
-      )
-      set({
-        favourites: Array.from(byId.values()).filter((product) =>
-          currentIds.has(product.id),
-        ),
-      })
-    }
-  } catch (err) {
-    if (!account.isCurrent()) return
-    toastError(err)
-    set((state) =>
-      wasAdded
-        ? {
-          favouriteIds: normalizeFavouriteIds(state.favouriteIds).filter(
-            (id) => id !== normalizedProductId,
-          ),
-          favourites: state.favourites.filter(
-            (product) => product.id !== normalizedProductId,
-          ),
-        }
-        : {
-          favouriteIds: normalizeFavouriteIds([
-            ...state.favouriteIds,
-            normalizedProductId,
-          ]),
-          favourites: restoreRemovedFavourite(
-            state.favourites,
-            previousProduct,
-          ),
-        },
+    const products = await getProductByIds([normalizedProductId])
+    const added = normalizeProducts(products).filter(
+      (product) => product.id === normalizedProductId,
     )
+
+    set((state) => ({ favourites: mergeGuestFavourites(state, added) }))
+  } catch (error) {
+    if (!account.isCurrent()) return
+    toastError(error)
+    removeGuestFavourite(set, normalizedProductId)
   } finally {
     clearPendingFavourite(set, normalizedProductId)
   }
+}
+
+function removeGuestFavourite(set: FavStoreSet, productId: string) {
+  set((state) => ({
+    favouriteIds: normalizeFavouriteIds(state.favouriteIds).filter(
+      (id) => id !== productId,
+    ),
+    favourites: state.favourites.filter((product) => product.id !== productId),
+  }))
 }

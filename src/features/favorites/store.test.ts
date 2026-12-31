@@ -111,6 +111,47 @@ it('does not restore a removed favourite when an earlier add finishes', async ()
 })
 
 describe('favourites store — toggleFavourite (guest add)', () => {
+  it('requests only the new product and keeps already loaded favourites', async () => {
+    const saved = makeProduct(PRODUCT_ID_ONE)
+    const added = makeProduct(PRODUCT_ID_TWO)
+
+    setFavState({ favouriteIds: [saved.id], favourites: [saved] })
+    mockedGetProductByIds.mockResolvedValueOnce([added])
+    await getFavState().toggleFavourite(added.id)
+
+    expect(mockedGetProductByIds).toHaveBeenCalledWith([added.id])
+    expect(getFavState().favourites).toEqual([saved, added])
+  })
+
+  it('keeps click order when two guest additions finish in reverse order', async () => {
+    const first = makeProduct(PRODUCT_ID_ONE)
+    const second = makeProduct(PRODUCT_ID_TWO)
+    let finish!: (products: IProduct[]) => void
+
+    mockedGetProductByIds
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce([second])
+    const pending = getFavState().toggleFavourite(first.id)
+
+    await getFavState().toggleFavourite(second.id)
+    finish([first])
+    await pending
+
+    expect(getFavState().favourites).toEqual([first, second])
+    expect(getFavState().pendingIds.size).toBe(0)
+  })
+
+  it('rolls back only the new id when the guest product request fails', async () => {
+    const saved = makeProduct(PRODUCT_ID_ONE)
+
+    setFavState({ favouriteIds: [saved.id], favourites: [saved] })
+    mockedGetProductByIds.mockRejectedValueOnce(new Error('offline'))
+    await getFavState().toggleFavourite(PRODUCT_ID_TWO)
+
+    expect(getFavState().favouriteIds).toEqual([saved.id])
+    expect(getFavState().favourites).toEqual([saved])
+  })
+
   it('adds product locally', async () => {
     mockedGetProductByIds.mockResolvedValue([makeProduct(PRODUCT_ID_ONE)])
 

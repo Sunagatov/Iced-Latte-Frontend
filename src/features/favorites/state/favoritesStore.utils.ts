@@ -111,11 +111,18 @@ export function clearPendingFavourite(
   })
 }
 
-export function restoreRemovedFavourite(
-  favourites: FavoriteProduct[],
-  previousProduct: FavoriteProduct | null,
-): FavoriteProduct[] {
-  return previousProduct
-    ? mapProductsToFavourites([...favourites, previousProduct]).favourites
-    : favourites
+// Merge into the current selection so late responses cannot undo later clicks.
+export function mergeGuestFavourites(
+  state: Pick<FavStoreSlice, 'favouriteIds' | 'favourites'>,
+  incoming: FavoriteProduct[],
+) {
+  const byId = new Map(state.favourites.map((product) => [product.id, product]))
+
+  incoming.forEach((product) => byId.set(product.id, product))
+
+  return state.favouriteIds.flatMap((id) => {
+    const product = byId.get(id)
+
+    return product ? [product] : []
+  })
 }
