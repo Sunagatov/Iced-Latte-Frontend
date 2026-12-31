@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import FiltersGroupTitle from '@/features/products/components/FilterSidebar/FiltersGroupTitle'
 import type { usePriceFilter } from './usePriceFilter'
 
@@ -12,6 +13,8 @@ const PriceFilter = ({
   handleFromChange,
   handleToChange,
 }: Readonly<PriceFilterState>) => {
+  const errorId = useId()
+
   return (
     <div>
       <FiltersGroupTitle title="Price" />
@@ -26,6 +29,7 @@ const PriceFilter = ({
             onChange={handleFromChange}
             placeholder="Min"
             aria-label="Minimum price"
+            aria-describedby={rangeError ? errorId : undefined}
             inputMode="decimal"
             type="text"
             value={fromInput}
@@ -42,6 +46,7 @@ const PriceFilter = ({
             onChange={handleToChange}
             placeholder="Max"
             aria-label="Maximum price"
+            aria-describedby={rangeError ? errorId : undefined}
             inputMode="decimal"
             type="text"
             value={toInput}
@@ -49,7 +54,9 @@ const PriceFilter = ({
         </div>
       </div>
       {rangeError && (
-        <p className="mt-1.5 text-xs text-red-500">{rangeError}</p>
+        <p id={errorId} role="alert" className="mt-1.5 text-xs text-red-700">
+          {rangeError}
+        </p>
       )}
     </div>
   )

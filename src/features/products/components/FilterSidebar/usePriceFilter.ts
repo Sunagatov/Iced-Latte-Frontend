@@ -2,15 +2,10 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { useProductFiltersStore } from '@/features/products/store'
 import { PRICE_FILTER_DEBOUNCE_MS } from '@/shared/config/constants'
 
-const toDecimal = (input: string) => {
-  const cleaned = input.replace(/[^\d.]/g, '')
-  const dot = cleaned.indexOf('.')
+function isValidPrice(input: string): boolean {
+  if (!input) return true
 
-  if (dot === 0) return '0.' + cleaned.replace(/\D/g, '')
-  if (dot !== -1)
-    return cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./, '')
-
-  return cleaned
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input) && Number.isFinite(Number(input))
 }
 
 export function usePriceFilter() {
@@ -45,21 +40,26 @@ export function usePriceFilter() {
   const scheduleUpdate = (from: string, to: string) => {
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => {
-      const fromNum = parseFloat(from)
-      const toNum = parseFloat(to)
+      if (!isValidPrice(from) || !isValidPrice(to)) {
+        setRangeError('Enter a non-negative price using a decimal point, for example 12.50.')
 
-      if (from && to && !isNaN(fromNum) && !isNaN(toNum) && fromNum > toNum) {
+        return
+      }
+      if (from && to && Number(from) > Number(to)) {
         setRangeError('Min price cannot be greater than max price')
 
         return
       }
       setRangeError('')
-      setFilters({ fromPriceFilter: from, toPriceFilter: to })
+      setFilters({
+        fromPriceFilter: from.startsWith('.') ? '0' + from : from,
+        toPriceFilter: to.startsWith('.') ? '0' + to : to,
+      })
     }, PRICE_FILTER_DEBOUNCE_MS)
   }
 
   const handleFromChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const val = toDecimal(e.target.value)
+    const val = e.target.value
 
     setFromInput(val)
     setRangeError('')
@@ -67,7 +67,7 @@ export function usePriceFilter() {
   }
 
   const handleToChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const val = toDecimal(e.target.value)
+    const val = e.target.value
 
     setToInput(val)
     setRangeError('')

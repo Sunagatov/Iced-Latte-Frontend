@@ -126,12 +126,15 @@ test.describe('Filters', () => {
     await expect(toInput).toHaveValue('6')
   })
 
-  test('price filter rejects non-numeric input', async ({ homePage }) => {
+  test('price filter explains invalid input and clears the error on correction', async ({ homePage, page }) => {
     await homePage.goto()
     const fromInput = homePage['page'].locator('#from-price-input')
 
-    await fromInput.fill('abc')
-    await expect(fromInput).toHaveValue('')
+    await fromInput.fill('12,50')
+    await expect(fromInput).toHaveValue('12,50')
+    await expect(fromInput).toHaveAccessibleDescription(/decimal point/)
+    await fromInput.fill('12.50')
+    await expect(page.getByText(/non-negative price/)).toHaveCount(0)
   })
 
   test('price filter filters products by range', async ({ homePage }) => {
