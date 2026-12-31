@@ -116,7 +116,7 @@ Trace a cart change through the [cart page](src/app/cart/page.tsx), [browser sce
 
 **✅ You need these installed first:**
 
-- Node.js 22.23.3+
+- Node.js 22.24.0+
 - Docker Desktop
 
 **⚡ Already comfortable with the terminal? Use the short path:**
@@ -126,7 +126,7 @@ git clone https://github.com/Sunagatov/Iced-Latte-Frontend.git
 cd Iced-Latte-Frontend
 
 cp .env.example .env.local
-npm install --global npm@11.19.1
+npm install --global npm@11.21.3
 npm ci
 npm run dev
 ```
@@ -164,7 +164,7 @@ the browser clients and reports any differences from the committed files.
 
 | Category | Technologies |
 |---|---|
-| 💻 **Core frontend** | Next.js 16, React 19, TypeScript 5, Node.js 22.23.3+ |
+| 💻 **Core frontend** | Next.js 16, React 19, TypeScript 5, Node.js 22.24.0+ |
 | 🎨 **Styling & UI** | TailwindCSS 4, React Icons, responsive layouts |
 | 🧭 **Routing & app shell** | Next App Router, route handlers, layouts, providers |
 | 📡 **API integration** | Axios, Axios Cache Interceptor, SWR |

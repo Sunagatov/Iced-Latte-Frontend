@@ -20,11 +20,11 @@ jobs:
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          node-version: '22.23.3'
+          node-version: '22.24.0'
           cache: 'npm'
 
       - name: Pin npm
-        run: npm install --global npm@11.19.1
+        run: npm install --global npm@11.21.3
 
       - name: Install dependencies
         run: npm ci
@@ -94,11 +94,11 @@ jobs:
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          node-version: '22.23.3'
+          node-version: '22.24.0'
           cache: 'npm'
 
       - name: Pin npm
-        run: npm install --global npm@11.19.1
+        run: npm install --global npm@11.21.3
 
       - name: Install dependencies
         run: npm ci
@@ -127,12 +127,12 @@ jobs:
 
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
-          node-version: '22.23.3'
+          node-version: '22.24.0'
           cache: 'npm'
           cache-dependency-path: Iced-Latte-Frontend/package-lock.json
 
       - name: Pin npm
-        run: npm install --global npm@11.19.1
+        run: npm install --global npm@11.21.3
 
       - name: Install frontend dependencies
         working-directory: Iced-Latte-Frontend

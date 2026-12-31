@@ -1,11 +1,11 @@
 # =============================================================================
 # BUILD STAGE
 # =============================================================================
-FROM node:22.23.3-alpine AS build
+FROM node:22.24.0-alpine AS build
 
 # npm 10 misresolves version-scoped security overrides during clean installs.
 RUN --mount=type=cache,id=iced-latte-npm,target=/root/.npm,sharing=locked \
-    npm install --global npm@11.19.1
+    npm install --global npm@11.21.3
 
 ARG NEXT_PUBLIC_FARO_URL
 ARG NEXT_PUBLIC_API_URL
@@ -78,7 +78,7 @@ RUN --mount=type=cache,id=iced-latte-npm,target=/root/.npm,sharing=locked \
 # =============================================================================
 # RUNTIME STAGE
 # =============================================================================
-FROM node:22.23.3-alpine
+FROM node:22.24.0-alpine
 
 LABEL maintainer="Iced-Latte Team" \
       description="Iced-Latte Frontend Application"
