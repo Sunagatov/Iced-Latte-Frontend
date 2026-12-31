@@ -1,3 +1,5 @@
+export const NO_SESSION = 'no-session'
+
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split('.')[1]

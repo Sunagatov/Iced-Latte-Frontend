@@ -101,6 +101,18 @@ describe('session orchestration', () => {
     )
   })
 
+  it('skips a second request when the proxy confirms there is no session', async () => {
+    const missing = makeAxiosError(401)
+
+    missing.response!.data = { type: 'no-session' }
+    mockedGetUserData.mockRejectedValueOnce(missing)
+
+    await bootstrapClientSession()
+
+    expect(setAnonymous).toHaveBeenCalledTimes(1)
+    expect(mockedRefreshToken).not.toHaveBeenCalled()
+  })
+
   it('marks the user anonymous when bootstrap refresh fails with an auth error', async () => {
     mockedGetUserData.mockRejectedValueOnce(makeAxiosError(401))
     mockedRefreshToken.mockRejectedValueOnce(makeAxiosError(401))

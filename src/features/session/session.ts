@@ -7,6 +7,7 @@ import { useAddressStore } from '@/features/addresses/store'
 import { getUserData } from '@/features/user/public'
 import type { UserData } from '@/features/user/public'
 import { refreshToken } from '@/shared/api/generated/security'
+import { NO_SESSION } from '@/shared/auth/token'
 import { clearAuthCookies } from '@/shared/auth/cookies'
 import { publishSessionChange } from './sessionEvents'
 import { clearReviewDrafts } from '@/features/reviews/reviewDrafts'
@@ -34,8 +35,17 @@ export async function bootstrapClientSession(): Promise<void> {
 
     if (version !== useAuthStore.getState().sessionVersion) return
     applyProfileRead(userData, profile)
-  } catch {
+  } catch (profileError) {
     if (version !== useAuthStore.getState().sessionVersion) return
+    if (
+      axios.isAxiosError(profileError) &&
+      profileError.response?.status === 401 &&
+      profileError.response.data?.type === NO_SESSION
+    ) {
+      useAuthStore.getState().setAnonymous()
+
+      return
+    }
     try {
       await refreshAuthenticatedSession({ skipAuthRetry: true })
     } catch (error) {

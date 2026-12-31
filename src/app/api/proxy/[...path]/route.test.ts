@@ -451,10 +451,55 @@ describe('proxy route', () => {
     expect(await res.json()).toEqual({ id: 'created-id' })
   })
 
-  it('refresh persists rotated auth cookies and redacts token body', async () => {
-    mockFetch(200, { token: 'new-access', refreshToken: 'new-refresh' })
+  it.each(['', 'malformed', makeJwt(-60)])(
+    'ends guest bootstrap locally when neither cookie is usable (case %#)',
+    async (value) => {
+      global.fetch = jest.fn()
+      const headers = { cookie: `token=${value}; refreshToken=${value}` }
+      const profile = await GET(makeRequest('GET', 'users', undefined, headers), {
+        params: Promise.resolve({ path: ['users'] }),
+      })
+      const refresh = await POST(makeRequest('POST', 'auth/refresh', undefined, headers), {
+        params: Promise.resolve({ path: ['auth', 'refresh'] }),
+      })
 
-    const res = await POST(makeRequest('POST', 'auth/refresh'), {
+      expect(profile.status).toBe(401)
+      expect(await profile.json()).toEqual({ type: 'no-session' })
+      expect(profile.headers.get('Cache-Control')).toContain('no-store')
+      expect(refresh.status).toBe(401)
+      expect(global.fetch).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps a usable access cookie eligible for a backend profile check', async () => {
+    mockFetch(200, { id: 'account' })
+    const res = await GET(makeRequest('GET', 'users', undefined, {
+      cookie: `token=${makeJwt()}`,
+    }), { params: Promise.resolve({ path: ['users'] }) })
+
+    expect(res.status).toBe(200)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('never rotates a refresh cookie on GET', async () => {
+    global.fetch = jest.fn()
+    const res = await GET(makeRequest('GET', 'auth/refresh', undefined, {
+      cookie: `refreshToken=${makeJwt()}`,
+    }), { params: Promise.resolve({ path: ['auth', 'refresh'] }) })
+
+    expect(res.status).toBe(405)
+    expect(res.headers.get('Allow')).toBe('POST')
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('refresh persists rotated auth cookies and redacts token body', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      Response.json({ token: 'new-access', refreshToken: 'new-refresh' }),
+    )
+
+    const res = await POST(makeRequest('POST', 'auth/refresh', undefined, {
+      cookie: `refreshToken=${makeJwt(3600, { testCase: 'rotation' })}`,
+    }), {
       params: Promise.resolve({ path: ['auth', 'refresh'] }),
     })
 

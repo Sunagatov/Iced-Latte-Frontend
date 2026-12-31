@@ -70,8 +70,15 @@ bootstrapClientSession()
 GET /users
   ↓
 success: setAuthenticated(user)
-failure: POST /auth/refresh, then retry user lookup or setAnonymous()
+401 no-session from the proxy → setAnonymous()
+other failures → POST /auth/refresh, then retry user lookup or handle the error
 ```
+
+The proxy answers the profile check locally with an uncached 401 when
+neither cookie can be used. Only POST can rotate a refresh cookie. Without a
+usable refresh cookie the proxy returns 401 before contacting the backend.
+A usable cookie still requires backend validation. If the session changes
+during the check, the client discards the old result.
 
 This is the single source of truth for client auth status.
 

@@ -70,14 +70,6 @@ export function forwardHeaders(
   const accessToken = request.cookies.get(COOKIE_NAMES.access)?.value
   const refreshToken = request.cookies.get(COOKIE_NAMES.refresh)?.value
 
-  if (path === 'auth/refresh') {
-    if (refreshToken && !isTokenExpired(refreshToken)) {
-      headers['Authorization'] = `Bearer ${refreshToken}`
-    }
-
-    return headers
-  }
-
   if (accessToken && !isTokenExpired(accessToken)) {
     headers['Authorization'] = `Bearer ${accessToken}`
   }

@@ -5,7 +5,7 @@ import {
 } from '@/shared/auth/flowCookies'
 import type { NextRequest } from 'next/server'
 import { COOKIE_NAMES } from '@/shared/auth/cookieNames'
-import { isTokenExpired } from '@/shared/auth/token'
+import { hasRecoverableSession, isTokenExpired, NO_SESSION } from '@/shared/auth/token'
 import { NextResponse } from 'next/server'
 import { createCorsResponse, handleOptions } from '@/shared/utils/corsUtils'
 import { getAllowedFrontendOrigins } from '@/shared/config/frontendOrigins'
@@ -59,6 +59,14 @@ function hasAllowedOrigin(request: NextRequest, method: ProxyMethod): boolean {
   return getAllowedFrontendOrigins().includes(requestOrigin)
 }
 
+function noSessionResponse(origin?: string) {
+  const response = createCorsResponse({ type: NO_SESSION }, 401, origin)
+
+  response.headers.set('Cache-Control', 'private, no-store')
+
+  return response
+}
+
 async function handleProxy(
   request: NextRequest,
   method: ProxyMethod,
@@ -85,19 +93,36 @@ async function handleProxy(
     )
   }
 
+  const refreshToken = request.cookies.get(COOKIE_NAMES.refresh)?.value
+
+  if (
+    method === 'GET' &&
+    safePath === 'users' &&
+    !hasRecoverableSession(request.cookies.get(COOKIE_NAMES.access)?.value, refreshToken)
+  ) {
+    return noSessionResponse(requestOrigin)
+  }
+
   if (safePath === 'auth/refresh') {
-    const refreshToken = request.cookies.get(COOKIE_NAMES.refresh)?.value
+    if (method !== 'POST') {
+      const response = createCorsResponse({ error: 'Method not allowed' }, 405, requestOrigin)
 
-    if (refreshToken && !isTokenExpired(refreshToken)) {
-      const refresh = await rotateRefreshToken(refreshToken)
-      const response =
-        'tokens' in refresh ? Response.json(refresh.tokens) : refresh.failure.clone()
+      response.headers.set('Allow', 'POST')
 
-      try {
-        return await createProxyResponse(response, safePath, null, requestOrigin)
-      } catch {
-        return createCorsResponse({ error: 'API unavailable' }, 503, requestOrigin)
-      }
+      return response
+    }
+    if (!refreshToken || isTokenExpired(refreshToken)) {
+      return noSessionResponse(requestOrigin)
+    }
+
+    const refresh = await rotateRefreshToken(refreshToken)
+    const response =
+      'tokens' in refresh ? Response.json(refresh.tokens) : refresh.failure.clone()
+
+    try {
+      return await createProxyResponse(response, safePath, null, requestOrigin)
+    } catch {
+      return createCorsResponse({ error: 'API unavailable' }, 503, requestOrigin)
     }
   }
 
