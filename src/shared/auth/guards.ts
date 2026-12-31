@@ -1,14 +1,15 @@
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getCookie, getRefreshCookie } from '@/shared/auth/cookies'
+import { COOKIE_NAMES } from '@/shared/auth/cookieNames'
 import { hasRecoverableSession } from '@/shared/auth/token'
 
 async function hasRecoverableServerSession(): Promise<boolean> {
-  const [token, refreshToken] = await Promise.all([
-    getCookie(),
-    getRefreshCookie(),
-  ])
+  const store = await cookies()
 
-  return hasRecoverableSession(token, refreshToken)
+  return hasRecoverableSession(
+    store.get(COOKIE_NAMES.access)?.value,
+    store.get(COOKIE_NAMES.refresh)?.value,
+  )
 }
 
 export async function requireRecoverableSession(nextPath: string): Promise<void> {

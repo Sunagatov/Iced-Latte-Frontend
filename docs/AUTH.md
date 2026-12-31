@@ -8,7 +8,7 @@ This document explains how authentication works in Iced Latte Frontend: where se
 
 The app uses **token-backed cookie-session auth**.
 
-The backend issues access/refresh tokens. The frontend stores them in `HttpOnly` cookies through Next.js server actions / route handlers. The frontend does not store raw access or refresh tokens in JavaScript-accessible storage.
+The backend issues access/refresh tokens. The frontend stores them in `HttpOnly` cookies through Next.js route handlers. Server guards read these cookies locally. Never expose token readers as Server Actions. The frontend does not store raw access or refresh tokens in JavaScript-accessible storage.
 
 ```text
 Browser
@@ -106,7 +106,7 @@ POST /auth/authenticate
   ↓
 Backend returns access/refresh tokens
   ↓
-Next.js server action stores tokens in HttpOnly cookies
+Next.js route handler stores tokens in HttpOnly cookies
   ↓
 Frontend fetches current user data
   ↓
@@ -131,7 +131,7 @@ POST /auth/confirm
   ↓
 Backend returns access/refresh tokens
   ↓
-Next.js server action stores tokens in HttpOnly cookies
+Next.js route handler stores tokens in HttpOnly cookies
   ↓
 Frontend fetches current user data
   ↓
@@ -329,7 +329,8 @@ Auth changes should usually cover:
 | `src/app/providers/AppProviders.tsx` | app provider wiring |
 | `src/app/providers/AuthInterceptor.tsx` | auto-refresh on `401` |
 | `src/features/auth/RestrictRoute.tsx` | guest-only route guard |
-| `src/shared/auth/cookies.ts` | server-side cookie helpers |
+| `src/shared/auth/cookies.ts` | clear session cookies on logout |
+| `src/shared/auth/guards.ts` | check cookie expiry on the server and redirect |
 | `src/app/api/proxy/[...path]/route.ts` | API proxy that forwards cookies |
 | `src/app/profile/page.tsx` | example protected page |
 | `src/app/auth/google/callback/page.tsx` | Google OAuth callback page |

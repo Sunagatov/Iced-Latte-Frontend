@@ -13,18 +13,7 @@ const TOKEN_COOKIE_OPTIONS = {
   maxAge: AUTH_COOKIE_MAX_AGE_SECONDS,
 }
 
-export async function getCookie(): Promise<string | undefined> {
-  const cookieStore = await cookies()
-
-  return cookieStore.get(COOKIE_NAMES.access)?.value
-}
-
-export async function getRefreshCookie(): Promise<string | undefined> {
-  const cookieStore = await cookies()
-
-  return cookieStore.get(COOKIE_NAMES.refresh)?.value
-}
-
+// Exports in this module are callable actions. Keep cookie reads in server guards.
 export async function clearAuthCookies() {
   const cookieStore = await cookies()
 
