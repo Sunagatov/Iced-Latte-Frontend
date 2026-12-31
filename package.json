@@ -86,9 +86,14 @@
     "postcss": "8.5.32",
     "minimatch@9": "^11.0.12",
     "minimatch@10": "^11.0.12",
-    "glob@10": "^14.0.9",
-    "glob@13": "^14.0.9",
-    "parse5@7": "8.1.1"
+    "parse5@7": "8.1.1",
+    "orval": {
+      "js-yaml": "4.3.3"
+    },
+    "@grafana/faro-web-sdk": {
+      "ua-parser-js": "1.0.42"
+    },
+    "glob": "15.0.20"
   },
   "packageManager": "npm@11.19.1"
 }

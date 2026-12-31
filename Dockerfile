@@ -3,6 +3,10 @@
 # =============================================================================
 FROM node:22.23.3-alpine AS build
 
+# npm 10 misresolves version-scoped security overrides during clean installs.
+RUN --mount=type=cache,id=iced-latte-npm,target=/root/.npm,sharing=locked \
+    npm install --global npm@11.19.1
+
 ARG NEXT_PUBLIC_FARO_URL
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_FRONTEND_URL
@@ -62,13 +66,14 @@ ENV SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
 
 COPY package*.json ./
-# npm 10 misresolves version-scoped security overrides during clean installs.
-RUN npm install --global npm@11.19.1 && npm ci
-
 COPY src/ ./src/
 COPY public/ ./public/
 COPY next.config.js tsconfig.json postcss.config.js next-env.d.ts ./
-RUN npm run build
+
+# Cache package downloads, but keep the full dependency tree and compiler cache
+# out of saved layers on the shared host. Standalone includes runtime modules.
+RUN --mount=type=cache,id=iced-latte-npm,target=/root/.npm,sharing=locked \
+    npm ci && npm run build && rm -rf node_modules .next/cache
 
 # =============================================================================
 # RUNTIME STAGE

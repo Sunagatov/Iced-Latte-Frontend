@@ -341,6 +341,12 @@ All feature flags default to `false` so the app can run locally without producti
 
 ## 🛠️ Useful Docker Commands
 
+The Docker build uses BuildKit to cache npm downloads. It installs dependencies
+and compiles the app in one step so the build cache does not retain a second
+copy of the complete dependency tree. The runtime image uses Next.js standalone
+output. After changing dependency overrides, run `npm ci`, `npm audit` and
+`npm run api:check` with the backend checkout beside the frontend.
+
 Run these from the backend repository: `Iced-Latte/`.
 
 ```bash
