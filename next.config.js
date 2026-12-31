@@ -61,6 +61,7 @@ function canonicalFrontendOrigin() {
 const nextConfig = {
   // Keep repository-owned agent guidance unchanged during dev and release checks.
   agentRules: false,
+  experimental: { agentUpgrade: false },
   output: 'standalone',
   compress: true,
   serverExternalPackages: [],
