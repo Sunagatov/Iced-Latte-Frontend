@@ -84,16 +84,17 @@ test.describe('Checkout', () => {
     expect(body.checkoutUrl).toBeTruthy()
   })
 
-  test('cancel page shows cancellation message', async ({ page }) => {
+  test('leaving checkout offers order status without claiming a payment outcome', async ({ page }) => {
     await page.goto('/checkout/cancel')
-    await expect(page.getByText('Payment cancelled')).toBeVisible({ timeout: 8_000 })
+    await expect(page.getByRole('heading', { name: 'Checkout closed' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'View your orders' })).toHaveAttribute('href', '/orders')
+    await expect(page.getByText(/no payment was made/i)).toHaveCount(0)
     await expect(page.getByText('no real money')).toBeVisible()
   })
 
-  test('success page shows confirmation on PAID', async ({ page }) => {
-    // Navigate to success page with a known order_id — if the order exists it shows confirmation
-    await page.goto('/checkout/success?order_id=test-order')
-    // Either shows "Payment confirmed" or an error/loading state
-    await expect(page.locator('main')).toBeVisible({ timeout: 10_000 })
+  test('a success URL without an order ID opens order history', async ({ page }) => {
+    await page.goto('/checkout/success')
+    await expect(page).toHaveURL(/\/orders$/)
+    await expect(page.getByText('Payment confirmed!')).toHaveCount(0)
   })
 })

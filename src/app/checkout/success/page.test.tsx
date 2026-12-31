@@ -28,12 +28,12 @@ describe('CheckoutSuccessPage', () => {
     mockedRequireRecoverableSession.mockResolvedValue(undefined)
   })
 
-  it('requires a recoverable session before rendering', async () => {
+  it('returns to order history after sign-in without forwarding payment identifiers', async () => {
     await CheckoutSuccessPage({
-      searchParams: Promise.resolve({ order_id: 'order-1' }),
+      searchParams: Promise.resolve({ order_id: 'order-1', session_id: 'checkout-session' }),
     })
 
-    expect(mockedRequireRecoverableSession).toHaveBeenCalledWith(ROUTES.checkout)
+    expect(mockedRequireRecoverableSession).toHaveBeenCalledWith(ROUTES.orders)
   })
 
   it('renders checkout success for a single order id', async () => {

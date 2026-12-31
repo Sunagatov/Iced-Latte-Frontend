@@ -60,10 +60,10 @@ npm run test:e2e:report
 | Product detail | `product.e2e.ts` | 🔴 High | product details, reviews entry points |
 | Cart | `cart.e2e.ts` | 🔴 High | add/remove/update cart items |
 | Favorites | `favourites.e2e.ts` | 🟡 Medium | toggle, list page, empty state |
-| Checkout | `checkout.e2e.ts` | 🔴 High | protected route, form, submit behavior |
+| Checkout | `checkout.e2e.ts` | 🔴 High | protected route, form, submit behavior, incomplete returns and cancel guidance. Guest smoke tests cover sign-in recovery to order history. |
 | Orders | `profile-orders.e2e.ts` | 🟡 Medium | order history and order states |
 | Order detail recovery | `sync-lifecycle.real.mjs` via backend `SyncBrowserIntegrationTest` | 🔴 High | A disposable local order's first detail read fails; visible error and retry recover real backend data on desktop/mobile. No payment or production account is used. |
-| Checkout and confirmation boundaries | `CheckoutSuccess.regressions.test.tsx`, `useCheckoutForm.test.ts`, `useOrderCardController.test.ts` and `sync-lifecycle.real.mjs` | 🔴 High | Old receipts preserve the current cart; analytics use order snapshots; late responses cannot cross accounts/navigation. Browser checks verify native order confirmation, background isolation, keyboard wrapping, Escape, focus return and the provider-disabled fallback. Receipt tests distinguish paid, pending, failed, cancelled, refund requested, refunded and unverified outcomes. Only confirmed purchases refresh the cart and qualify for consented analytics. Unit tests also cover saved address readiness, manual entry, checkout retry keys and partial reorders. |
+| Checkout and confirmation boundaries | `CheckoutSuccess.regressions.test.tsx`, `useCheckoutForm.test.ts`, `useOrderCardController.test.ts` and `sync-lifecycle.real.mjs` | 🔴 High | Old receipts preserve the current cart; analytics use order snapshots; late responses cannot cross accounts/navigation. Browser checks verify native order confirmation, background isolation, keyboard wrapping, Escape, focus return and the provider-disabled fallback. Receipt tests distinguish paid, pending, failed, cancelled, refund requested, refunded and unverified outcomes. Confirmed purchases refresh the cart. Order details for analytics require consent and an enabled tag. Unit tests also cover saved address readiness, manual entry, checkout retry keys and partial reorders. |
 | Profile | `profile-orders.e2e.ts`, profile tests | 🟡 Medium | profile display/edit behavior |
 
 ---

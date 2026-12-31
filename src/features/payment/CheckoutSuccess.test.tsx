@@ -9,6 +9,9 @@ import { trackGoogleAnalyticsEvent } from '@/shared/analytics/googleAnalytics'
 
 jest.mock('@/features/payment/paymentApi')
 jest.mock('@/features/orders/ordersApi')
+jest.mock('@/shared/analytics/googleTag', () => ({
+  canTrackAnalytics: jest.fn(() => true),
+}))
 jest.mock('@/shared/analytics/googleAnalytics', () => ({
   __esModule: true,
   trackGoogleAnalyticsEvent: jest.fn(),

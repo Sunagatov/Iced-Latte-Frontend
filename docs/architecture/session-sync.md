@@ -137,6 +137,12 @@ storage, Web Crypto or a stable ID, recovery lasts only while the form is mounte
 Independent tabs can start separate attempts. Check order history after a
 conflict or an uncertain outcome before starting another order.
 
+A hosted checkout return URL cannot prove a payment outcome. The receipt uses
+the authenticated status endpoint. Closing checkout offers order history before
+a retry. If sign-in expires on either return path, sign-in leads to `/orders`
+without forwarding order or Stripe session identifiers. Signing out during
+confirmation cancels polling and discards late responses.
+
 ## Verification and release
 
 `syncCommands.test.ts` covers command outcomes, durability, retries, concurrent

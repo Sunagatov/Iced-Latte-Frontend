@@ -49,12 +49,16 @@ export function isPrivateRoute(path: string) {
   )
 }
 
+export function canTrackAnalytics(): boolean {
+  return Boolean(id) && typeof window !== 'undefined' &&
+    readAnalyticsChoice() === 'allow' && !isPrivateRoute(location.pathname)
+}
+
 // Product and receipt effects may run before the footer mounts or the script loads.
 export function getAnalyticsTag() {
   if (!id || typeof window === 'undefined') return
 
-  const disabled =
-    readAnalyticsChoice() !== 'allow' || isPrivateRoute(location.pathname)
+  const disabled = !canTrackAnalytics()
 
   window[`ga-disable-${id}`] = disabled
   if (disabled) return

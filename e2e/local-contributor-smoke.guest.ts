@@ -51,6 +51,13 @@ function collectBrowserFailures(page: Page) {
 }
 
 test.describe('Local contributor smoke', () => {
+  for (const outcome of ['success', 'cancel']) {
+    test(`signed-out checkout ${outcome} returns to orders without payment identifiers`, async ({ page }) => {
+      await page.goto(`/checkout/${outcome}?order_id=example&session_id=private`)
+      await expect(page).toHaveURL(/\/signin\?next=%2Forders$/)
+    })
+  }
+
   test('default local app supports browsing and protects account flows when email providers are disabled', async ({ page, homePage, productDetailPage }) => {
     const failures = collectBrowserFailures(page)
     const unique = Date.now()

@@ -4,10 +4,14 @@ import { useAuthStore } from '@/features/auth/store'
 import { useCartStore } from '@/features/cart/public'
 import { fetchOrder } from '@/features/orders/ordersApi'
 import { getCheckoutStatus } from './paymentApi'
+import { canTrackAnalytics } from '@/shared/analytics/googleTag'
 import { trackGoogleAnalyticsEvent } from '@/shared/analytics/googleAnalytics'
 
 jest.mock('./paymentApi')
 jest.mock('@/features/orders/ordersApi')
+jest.mock('@/shared/analytics/googleTag', () => ({
+  canTrackAnalytics: jest.fn(() => true),
+}))
 jest.mock('@/shared/analytics/googleAnalytics', () => ({
   ...jest.requireActual('@/shared/analytics/googleAnalytics'),
   trackGoogleAnalyticsEvent: jest.fn(),
@@ -108,4 +112,43 @@ test('missing order analytics data does not negate confirmed payment or fall bac
   await screen.findByText('Payment confirmed!')
   expect(trackGoogleAnalyticsEvent).not.toHaveBeenCalled()
   expect(useCartStore.getState().count).toBe(2)
+})
+
+test('a rejected session refresh ends the spinner and offers a private route to orders', async () => {
+  useAuthStore.getState().setLoading()
+  render(<CheckoutSuccess orderId="paid-order" />)
+  expect(screen.getByText(/Confirming your payment/)).toBeInTheDocument()
+
+  act(() => useAuthStore.getState().setAnonymous())
+
+  expect(screen.queryByText(/Confirming your payment/)).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Sign in to view your orders' }))
+    .toHaveAttribute('href', '/signin?next=%2Forders')
+  expect(getCheckoutStatus).not.toHaveBeenCalled()
+  expect(trackGoogleAnalyticsEvent).not.toHaveBeenCalled()
+})
+
+test('signing out during a poll discards the late response and stops further polling', async () => {
+  let finish!: (status: Awaited<ReturnType<typeof getCheckoutStatus>>) => void
+
+  jest.mocked(getCheckoutStatus).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  render(<CheckoutSuccess orderId="paid-order" />)
+  const signal = jest.mocked(getCheckoutStatus).mock.calls[0][1]
+
+  act(() => useAuthStore.getState().setAnonymous())
+  expect(signal?.aborted).toBe(true)
+  await act(async () => { finish({ orderId: 'paid-order', orderStatus: 'PAID', paymentStatus: 'PAID' }) })
+  expect(screen.getByRole('link', { name: 'Sign in to view your orders' })).toBeInTheDocument()
+  expect(screen.queryByText('Payment confirmed!')).not.toBeInTheDocument()
+  expect(hydrate).not.toHaveBeenCalled()
+  expect(fetchOrder).not.toHaveBeenCalled()
+})
+
+test('confirms payment without fetching order details solely for disabled analytics', async () => {
+  jest.mocked(canTrackAnalytics).mockReturnValueOnce(false)
+  render(<CheckoutSuccess orderId="paid-order" />)
+  await screen.findByText('Payment confirmed!')
+  expect(hydrate).toHaveBeenCalledTimes(1)
+  expect(fetchOrder).not.toHaveBeenCalled()
+  expect(trackGoogleAnalyticsEvent).not.toHaveBeenCalled()
 })

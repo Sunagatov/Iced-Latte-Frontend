@@ -11,6 +11,7 @@ import {
   buildGoogleAnalyticsItem,
   trackGoogleAnalyticsEvent,
 } from '@/shared/analytics/googleAnalytics'
+import { canTrackAnalytics } from '@/shared/analytics/googleTag'
 import { ROUTES } from '@/shared/config/routes'
 import { receiptMessages, receiptStatus, type ConfirmationStatus } from './checkoutReceipt'
 
@@ -20,6 +21,7 @@ const PAID_ORDER_STATUSES = new Set(['PAID', 'SHIPPED', 'DELIVERED'])
 
 export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
   const accountKey = useAccountScopeKey()
+  const signedOut = useAuthStore((state) => state.status === 'anonymous')
   const confirmationKey = JSON.stringify([accountKey, orderId])
   const hydrateCart = useCartStore((state) => state.hydrate)
   const [view, setView] = useState<{ key: string; status: ConfirmationStatus }>({
@@ -63,7 +65,7 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
         // The server decides which items remain. An old receipt must never
         // clear a live cart that may already contain a different purchase.
         void hydrateCart().catch(() => {})
-        if (trackedReceipt.current === confirmationKey) return
+        if (trackedReceipt.current === confirmationKey || !canTrackAnalytics()) return
         try {
           const order = await fetchOrder(orderId, controller.signal)
 
@@ -92,7 +94,8 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
     }
   }, [accountKey, confirmationKey, hydrateCart, orderId])
 
-  const status = view.key === confirmationKey ? view.status : 'loading'
+  const receipt = view.key === confirmationKey ? view.status : 'loading'
+  const status = signedOut ? 'signedOut' : receipt
 
   if (status === 'loading') {
     return (
@@ -134,10 +137,10 @@ export function CheckoutSuccess({ orderId }: Readonly<{ orderId: string }>) {
       <h1 className="text-xl font-bold">{title}</h1>
       <p className="text-gray-600">{detail}</p>
       <Link
-        href={ROUTES.orders}
+        href={signedOut ? `${ROUTES.signin}?next=${encodeURIComponent(ROUTES.orders)}` : ROUTES.orders}
         className="mt-4 rounded-lg bg-black px-6 py-3 text-white hover:bg-gray-800"
       >
-        View your orders
+        {signedOut ? 'Sign in to view your orders' : 'View your orders'}
       </Link>
     </div>
   )

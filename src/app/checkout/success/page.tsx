@@ -22,7 +22,7 @@ function getSingleSearchParam(value: SearchParamValue): string | null {
 }
 
 export default async function CheckoutSuccessPage({ searchParams }: Props) {
-  await requireRecoverableSession(ROUTES.checkout)
+  await requireRecoverableSession(ROUTES.orders)
 
   const params = await searchParams
   const orderId = getSingleSearchParam(params.order_id)

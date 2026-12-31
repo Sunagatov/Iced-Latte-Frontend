@@ -25,6 +25,10 @@ export function receiptStatus({ orderStatus, paymentStatus }: CheckoutStatus) {
 export type ConfirmationStatus = ReturnType<typeof receiptStatus> | 'loading' | 'error'
 
 export const receiptMessages = {
+  signedOut: {
+    title: 'Sign in to check your payment',
+    detail: 'Check your order status before trying again.',
+  },
   error: {
     title: 'Something went wrong',
     detail: 'We couldn\'t confirm your payment status. Please check your orders.',
@@ -53,4 +57,4 @@ export const receiptMessages = {
     title: 'Payment not yet confirmed',
     detail: 'Your payment is still being processed. Check back in a moment.',
   },
-} satisfies Record<Exclude<ConfirmationStatus, 'loading' | 'paid'>, { title: string; detail: string }>
+} satisfies Record<Exclude<ConfirmationStatus, 'loading' | 'paid'> | 'signedOut', { title: string; detail: string }>
