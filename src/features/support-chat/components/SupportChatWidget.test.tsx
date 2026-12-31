@@ -316,7 +316,7 @@ describe('SupportChatWidget', () => {
     expect(mockedGetSupportChatHistory).toHaveBeenCalledTimes(2)
   })
 
-  it('ignores completed sends after the chat session is reset', async () => {
+  it('ignores late results but retries the retained draft with the same ID after reopening', async () => {
     authenticate()
     mockReadyChat()
     const pendingSend = deferred<SupportChatMessageDto>()
@@ -356,6 +356,13 @@ describe('SupportChatWidget', () => {
 
     expect(reopenedInput).toHaveValue('Hello support')
     expect(screen.queryByText(/Sent/)).not.toBeInTheDocument()
+
+    const originalId = mockedCreateSupportChatMessage.mock.calls[0][3]
+
+    expect(originalId).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(reopenedInput).toHaveValue(''))
+    expect(mockedCreateSupportChatMessage.mock.calls[1][3]).toBe(originalId)
   })
 
   it('does not require Turnstile again after a prior customer message', async () => {

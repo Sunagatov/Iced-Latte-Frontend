@@ -141,13 +141,16 @@ export function useSupportChat() {
       setAvailability(null)
       setConversation(null)
       setMessages([])
-      if (clearDraft) setDraft('')
+      // A hidden draft may already have reached the server. Keep its retry ID.
+      if (clearDraft) {
+        setDraft('')
+        clientMessageIdRef.current = null
+      }
       setError('')
       setSending(false)
       setLiveReconnecting(false)
       setTurnstileToken('')
       setTurnstileRetryRequired(false)
-      clientMessageIdRef.current = null
       turnstileRef.current?.reset()
     },
     [clearReconnectTimer],
