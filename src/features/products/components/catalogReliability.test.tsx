@@ -28,6 +28,27 @@ describe('catalog recovery', () => {
     useProductFiltersStore.getState().resetFilters()
   })
 
+  it('does not add SWR retries after the client has handled a rate limit', async () => {
+    jest.useFakeTimers()
+    const request = jest.mocked(getAllProducts).mockClear()
+
+    request.mockRejectedValue({ response: { status: 429, headers: { 'retry-after': '1' } } })
+    try {
+      render(
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <ProductCatalog brands={[]} sellers={[]} />
+        </SWRConfig>,
+      )
+
+      await act(async () => { await jest.advanceTimersByTimeAsync(6000) })
+
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('retries the first page of the current search without resetting the filters', async () => {
     useProductFiltersStore.getState().setFilters({ searchQuery: 'espresso' })
     jest.mocked(getAllProducts)

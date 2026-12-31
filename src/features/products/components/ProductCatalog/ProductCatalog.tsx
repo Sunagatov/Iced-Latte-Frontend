@@ -85,15 +85,13 @@ export default function ProductCatalog({
       onErrorRetry: (retryError, _key, _config, revalidate, { retryCount }) => {
         const status = retryError?.response?.status
 
-        if (status && status >= 400 && status < 500 && status !== 429) return
+        // The shared client already handles Retry-After once for GET requests.
+        if (status && status >= 400 && status < 500) return
         if (retryCount >= 3) return
-
-        const retryAfter = retryError?.response?.headers?.['retry-after']
-        const delay = status === 429 && retryAfter ? Number(retryAfter) * 1000 : 5000
 
         setTimeout(() => {
           void revalidate({ retryCount })
-        }, Number.isFinite(delay) ? delay : 5000)
+        }, 5000)
       },
     },
   )
