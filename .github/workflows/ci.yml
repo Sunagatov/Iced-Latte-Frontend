@@ -67,7 +67,7 @@ jobs:
         # Use the verified runner JDK instead of the failing JRE provisioning API.
         # The authenticated analysis itself remains enabled and fail-closed.
         # The native scan action runs on this runner and can use JAVA_HOME.
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
